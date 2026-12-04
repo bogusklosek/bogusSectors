@@ -1,0 +1,6 @@
+{
+  "id": "sectors",
+  "name": "Sectors",
+  "version": "1.0.0",
+  "main": "dev.klosek.sectors.velocity.VelocitySectorsPlugin"
+}

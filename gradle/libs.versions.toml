@@ -1,0 +1,68 @@
+[versions]
+kotlin = "2.4.21"
+# 1.12.0 and 1.13.0 allocate several times more per call in kotlinx-serialization-protobuf.
+kotlinx-serialization = "1.11.0"
+# Compile floor for common: the oldest Netty among the servers that load common (Paper ships 4.2.7).
+netty = "4.2.7.Final"
+fastutil = "8.5.18"
+junit = "6.1.3"
+spring-boot = "4.2.0"
+paper = "26.3.build.273-stable"
+paperink = "1.0.0"
+velocity = "4.3.1"
+shadow = "9.6.1"
+netty-tcnative = "2.0.86.Final"
+
+[libraries]
+# Gradle plugins, put on the build-logic classpath
+kotlin-gradle-plugin = { module = "org.jetbrains.kotlin:kotlin-gradle-plugin", version.ref = "kotlin" }
+kotlin-allopen-plugin = { module = "org.jetbrains.kotlin:kotlin-allopen", version.ref = "kotlin" }
+kotlin-serialization-plugin = { module = "org.jetbrains.kotlin:kotlin-serialization", version.ref = "kotlin" }
+spring-boot-gradle-plugin = { module = "org.springframework.boot:spring-boot-gradle-plugin", version.ref = "spring-boot" }
+shadow-gradle-plugin = { module = "com.gradleup.shadow:shadow-gradle-plugin", version.ref = "shadow" }
+
+kotlinx-serialization-protobuf = { module = "org.jetbrains.kotlinx:kotlinx-serialization-protobuf", version.ref = "kotlinx-serialization" }
+kotlin-reflect = { module = "org.jetbrains.kotlin:kotlin-reflect", version.ref = "kotlin" }
+
+netty-common = { module = "io.netty:netty-common", version.ref = "netty" }
+netty-buffer = { module = "io.netty:netty-buffer", version.ref = "netty" }
+netty-transport = { module = "io.netty:netty-transport", version.ref = "netty" }
+netty-codec-base = { module = "io.netty:netty-codec-base", version.ref = "netty" }
+netty-handler = { module = "io.netty:netty-handler", version.ref = "netty" }
+netty-transport-classes-epoll = { module = "io.netty:netty-transport-classes-epoll", version.ref = "netty" }
+netty-transport-classes-kqueue = { module = "io.netty:netty-transport-classes-kqueue", version.ref = "netty" }
+netty-transport-classes-io-uring = { module = "io.netty:netty-transport-classes-io_uring", version.ref = "netty" }
+netty-transport-native-epoll = { module = "io.netty:netty-transport-native-epoll", version.ref = "netty" }
+netty-transport-native-io-uring = { module = "io.netty:netty-transport-native-io_uring", version.ref = "netty" }
+netty-pkitesting = { module = "io.netty:netty-pkitesting", version.ref = "netty" }
+netty-tcnative-boringssl-static = { module = "io.netty:netty-tcnative-boringssl-static", version.ref = "netty-tcnative" }
+fastutil = { module = "it.unimi.dsi:fastutil", version.ref = "fastutil" }
+
+junit-bom = { module = "org.junit:junit-bom", version.ref = "junit" }
+junit-jupiter-api = { module = "org.junit.jupiter:junit-jupiter-api" }
+junit-platform-launcher = { module = "org.junit.platform:junit-platform-launcher" }
+kotlin-test-junit5 = { module = "org.jetbrains.kotlin:kotlin-test-junit5", version.ref = "kotlin" }
+
+spring-boot-dependencies = { module = "org.springframework.boot:spring-boot-dependencies", version.ref = "spring-boot" }
+spring-boot-starter-data-mongodb = { module = "org.springframework.boot:spring-boot-starter-data-mongodb" }
+spring-boot-starter-data-mongodb-test = { module = "org.springframework.boot:spring-boot-starter-data-mongodb-test" }
+spring-boot-starter-test = { module = "org.springframework.boot:spring-boot-starter-test" }
+spring-boot-testcontainers = { module = "org.springframework.boot:spring-boot-testcontainers" }
+testcontainers-mongodb = { module = "org.testcontainers:testcontainers-mongodb" }
+
+paper-api = { module = "io.papermc.paper:paper-api", version.ref = "paper" }
+paperink-core = { module = "com.github.bogusklosek.PaperInk:paperink-core", version.ref = "paperink" }
+paperink-bukkit = { module = "com.github.bogusklosek.PaperInk:paperink-bukkit", version.ref = "paperink" }
+velocity-api = { module = "com.velocitypowered:velocity-api", version.ref = "velocity" }
+
+[bundles]
+netty = [
+    "netty-common",
+    "netty-buffer",
+    "netty-transport",
+    "netty-codec-base",
+    "netty-handler",
+    "netty-transport-classes-epoll",
+    "netty-transport-classes-kqueue",
+    "netty-transport-classes-io-uring",
+]

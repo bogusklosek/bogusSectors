@@ -1,0 +1,8 @@
+.gradle/
+.kotlin/
+build/
+.idea/
+backend/build/
+paper/build/
+common/build/
+velocity/build/

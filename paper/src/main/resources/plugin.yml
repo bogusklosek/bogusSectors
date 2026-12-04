@@ -1,0 +1,4 @@
+name: Sectors
+main: dev.klosek.sectors.paper.PaperSectorsPlugin
+version: 1.0.0
+api-version: '26.3'

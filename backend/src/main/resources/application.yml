@@ -1,0 +1,14 @@
+spring:
+  main:
+    # Netty and timer threads are daemons, so without this the JVM exits right after startup.
+    keep-alive: true
+
+sectors:
+  server:
+    bind-address: 0.0.0.0
+    port: 25600
+    # The PEM files are never committed: the deployment supplies their paths through these variables.
+    tls:
+      certificate-chain: ${SECTORS_TLS_CERTIFICATE_CHAIN}
+      private-key: ${SECTORS_TLS_PRIVATE_KEY}
+      trusted-certificates: ${SECTORS_TLS_TRUSTED_CERTIFICATES}
