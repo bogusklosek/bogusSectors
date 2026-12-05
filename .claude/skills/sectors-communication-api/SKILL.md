@@ -80,7 +80,7 @@ client.start()
 | `ConnectionClosedException` | The client was not registered, or the connection dropped before the response arrived. |
 | `OverloadedException` | The local outbound buffer is over 256 KiB; back off. |
 | `RemoteException(code)` | The peer answered with HANDLER_FAILED, UNKNOWN_TYPE (version skew), MALFORMED_PAYLOAD, VERSION_MISMATCH or OVERLOADED. |
-| `IllegalArgumentException` | The type is not in the catalog, or the payload is over `maxFrameBytes` (1 MiB by default). This is a bug. |
+| `IllegalArgumentException` | The type is not in the catalog, or the payload is over `maxFrameBytes` (8 MiB by default; Paper's `MAX_FRAME_BYTES` must match, because a whole `PlayerState` travels in one frame). This is a bug. |
 
 `PacketException`s are stackless, so log the message and the code. After another stage, the failure arrives wrapped in `CompletionException`; unwrap `.cause`.
 
