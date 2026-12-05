@@ -15,7 +15,7 @@ data class PacketServerProperties(
     val port: Int = 25600,
     val sslProvider: SslProvider = SslProvider.OPENSSL,
     val transport: TransportType = TransportType.AUTO,
-    val maxFrameBytes: Int = 1_048_576,
+    val maxFrameBytes: Int = 8_388_608,
     val handshakeTimeout: Duration = Duration.ofSeconds(5),
     val registrationTimeout: Duration = Duration.ofSeconds(5),
     val readIdleTimeout: Duration = Duration.ofSeconds(5),
@@ -25,6 +25,8 @@ data class PacketServerProperties(
     val handlerQueueCapacity: Int = 65_536,
     val inactiveTimeout: Duration = Duration.ofSeconds(5),
     val evictionInterval: Duration = Duration.ofSeconds(1),
+    val transferTimeout: Duration = Duration.ofSeconds(10),
+    val transferCooldown: Duration = Duration.ofSeconds(15),
 ) {
     fun toSettings(): PacketServerSettings =
         PacketServerSettings(

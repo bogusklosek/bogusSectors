@@ -1,5 +1,11 @@
 package dev.klosek.sectors.backend;
 
+import dev.klosek.sectors.backend.application.players.service.PlayerLocks
+import dev.klosek.sectors.backend.application.players.service.TransferCooldowns
+import dev.klosek.sectors.backend.application.players.usecase.JoinPlayerUseCase
+import dev.klosek.sectors.backend.application.players.usecase.RoutePlayerUseCase
+import dev.klosek.sectors.backend.application.players.usecase.SavePlayerStateUseCase
+import dev.klosek.sectors.backend.application.players.usecase.TransferPlayerUseCase
 import dev.klosek.sectors.backend.application.sectors.usecase.EvictInactiveSectorsUseCase
 import dev.klosek.sectors.backend.application.sectors.usecase.ListActiveSectorsUseCase
 import dev.klosek.sectors.backend.application.sectors.usecase.RecordSectorHeartbeatUseCase
@@ -8,12 +14,21 @@ import dev.klosek.sectors.backend.application.sectors.usecase.RegisterSectorUseC
 import dev.klosek.sectors.backend.application.sectors.usecase.UnregisterClientUseCase
 import dev.klosek.sectors.backend.domain.repository.ProxyRepository
 import dev.klosek.sectors.backend.domain.repository.SectorRepository
+import dev.klosek.sectors.backend.domain.repository.StateRepository
+import dev.klosek.sectors.backend.domain.repository.TransferRepository
+import dev.klosek.sectors.backend.domain.service.SpawnSectorSelector
+import dev.klosek.sectors.backend.domain.service.TransferDestinationResolver
 import dev.klosek.sectors.backend.infra.config.PacketServerProperties
 import dev.klosek.sectors.backend.infra.persistence.adapter.ProxyRepositoryImpl
 import dev.klosek.sectors.backend.infra.persistence.adapter.SectorRepositoryImpl
+import dev.klosek.sectors.backend.infra.persistence.adapter.StateRepositoryImpl
+import dev.klosek.sectors.backend.infra.persistence.adapter.TransferRepositoryImpl
+import dev.klosek.sectors.backend.infra.persistence.repository.StateMongoRepository
 import org.springframework.boot.autoconfigure.SpringBootApplication
 import org.springframework.boot.runApplication
 import org.springframework.context.annotation.Bean
+import java.util.concurrent.ExecutorService
+import java.util.concurrent.Executors
 
 @SpringBootApplication
 class BackendApplication {
@@ -22,6 +37,12 @@ class BackendApplication {
 
     @Bean
     fun proxyRepository(): ProxyRepository = ProxyRepositoryImpl()
+
+    @Bean
+    fun transferRepository(): TransferRepository = TransferRepositoryImpl()
+
+    @Bean
+    fun stateRepository(mongo: StateMongoRepository): StateRepository = StateRepositoryImpl(mongo)
 
     @Bean
     fun registerSectorUseCase(sectors: SectorRepository): RegisterSectorUseCase = RegisterSectorUseCase(sectors)
@@ -44,6 +65,86 @@ class BackendApplication {
     @Bean
     fun unregisterClientUseCase(sectors: SectorRepository, proxies: ProxyRepository): UnregisterClientUseCase =
         UnregisterClientUseCase(sectors = sectors, proxies = proxies)
+
+    @Bean
+    fun playerLocks(): PlayerLocks = PlayerLocks()
+
+    @Bean
+    fun transferCooldowns(properties: PacketServerProperties): TransferCooldowns = TransferCooldowns(properties.transferCooldown)
+
+    @Bean
+    fun spawnSectorSelector(sectors: SectorRepository): SpawnSectorSelector = SpawnSectorSelector(sectors)
+
+    @Bean
+    fun transferDestinationResolver(sectors: SectorRepository): TransferDestinationResolver = TransferDestinationResolver(sectors)
+
+    @Bean
+    fun routePlayerUseCase(
+        sectors: SectorRepository,
+        states: StateRepository,
+        transfers: TransferRepository,
+        spawnSelector: SpawnSectorSelector,
+        properties: PacketServerProperties,
+    ): RoutePlayerUseCase =
+        RoutePlayerUseCase(
+            sectors = sectors,
+            states = states,
+            transfers = transfers,
+            spawnSelector = spawnSelector,
+            transferTimeout = properties.transferTimeout,
+        )
+
+    @Bean
+    fun joinPlayerUseCase(
+        sectors: SectorRepository,
+        states: StateRepository,
+        transfers: TransferRepository,
+        locks: PlayerLocks,
+        cooldowns: TransferCooldowns,
+        properties: PacketServerProperties,
+    ): JoinPlayerUseCase =
+        JoinPlayerUseCase(
+            sectors = sectors,
+            states = states,
+            transfers = transfers,
+            locks = locks,
+            cooldowns = cooldowns,
+            transferTimeout = properties.transferTimeout,
+        )
+
+    @Bean
+    fun savePlayerStateUseCase(
+        sectors: SectorRepository,
+        states: StateRepository,
+        locks: PlayerLocks,
+    ): SavePlayerStateUseCase = SavePlayerStateUseCase(sectors = sectors, states = states, locks = locks)
+
+    @Bean
+    fun transferPlayerUseCase(
+        sectors: SectorRepository,
+        destinations: TransferDestinationResolver,
+        states: StateRepository,
+        transfers: TransferRepository,
+        proxies: ProxyRepository,
+        locks: PlayerLocks,
+        cooldowns: TransferCooldowns,
+        properties: PacketServerProperties,
+        persistenceExecutor: ExecutorService,
+    ): TransferPlayerUseCase =
+        TransferPlayerUseCase(
+            sectors = sectors,
+            destinations = destinations,
+            states = states,
+            transfers = transfers,
+            proxies = proxies,
+            locks = locks,
+            cooldowns = cooldowns,
+            transferTimeout = properties.transferTimeout,
+            executor = persistenceExecutor,
+        )
+
+    @Bean(destroyMethod = "close")
+    fun persistenceExecutor(): ExecutorService = Executors.newVirtualThreadPerTaskExecutor()
 }
 
 fun main(args: Array<String>) {

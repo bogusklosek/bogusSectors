@@ -55,7 +55,7 @@ private val LIST_RESPONSE = SectorListResponse(
             status = SectorStatus.ONLINE,
             onlinePlayers = 3,
             maxPlayers = 50,
-            tps = 19.5,
+            mspt = 19.5,
         ),
     ),
 )
@@ -107,7 +107,7 @@ class ScannedHandlersTest {
     fun `a message reaches a (message, Connection) handler with its payload and an open connection`() {
         val received = LinkedBlockingQueue<Received>()
         val client = connect(HeartbeatController(received))
-        val sent = SectorHeartbeat(onlinePlayers = 7, tps = 19.5)
+        val sent = SectorHeartbeat(onlinePlayers = 7, mspt = 20.0)
 
         assertThat(client.send(sent)).isTrue()
 
@@ -188,6 +188,7 @@ class ScannedHandlersTest {
             type = SectorType.WORLD,
             world = WorldType.OVERWORLD,
             bounds = SectorBounds(minX = 0, minZ = 0, maxX = 100, maxZ = 100),
+            borderTriggerDistance = 3.0,
             spawn = SpawnPoint(x = 0, y = 64, z = 0, yaw = 0, pitch = 0),
             maxPlayers = 50,
         )

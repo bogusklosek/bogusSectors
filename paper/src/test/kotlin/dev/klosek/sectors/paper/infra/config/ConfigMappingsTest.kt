@@ -10,6 +10,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 
 class ConfigMappingsTest {
@@ -102,6 +103,7 @@ class ConfigMappingsTest {
             minZ = -80,
             maxX = 120,
             maxZ = 90,
+            borderTriggerDistance = 4.5,
             maxPlayers = 30,
         )
 
@@ -111,6 +113,7 @@ class ConfigMappingsTest {
         assertEquals(expected = "Nether 1", actual = request.name)
         assertEquals(expected = SectorType.WORLD, actual = request.type)
         assertEquals(expected = SectorBounds(minX = -100, minZ = -80, maxX = 120, maxZ = 90), actual = request.bounds)
+        assertEquals(expected = 4.5, actual = request.borderTriggerDistance)
         assertEquals(expected = 30, actual = request.maxPlayers)
     }
 
@@ -119,5 +122,11 @@ class ConfigMappingsTest {
         assertEquals(expected = 20L, actual = ServerSettings(heartbeatInterval = 1.seconds).heartbeatPeriodTicks())
         assertEquals(expected = 2L, actual = ServerSettings(heartbeatInterval = 120.milliseconds).heartbeatPeriodTicks())
         assertEquals(expected = 1L, actual = ServerSettings(heartbeatInterval = 10.milliseconds).heartbeatPeriodTicks())
+    }
+
+    @Test
+    fun autosaveSlotsAreWholeSecondsOfAtLeastOne() {
+        assertEquals(expected = 300, actual = ServerSettings(autosaveInterval = 5.minutes).autosaveSlots())
+        assertEquals(expected = 1, actual = ServerSettings(autosaveInterval = 500.milliseconds).autosaveSlots())
     }
 }

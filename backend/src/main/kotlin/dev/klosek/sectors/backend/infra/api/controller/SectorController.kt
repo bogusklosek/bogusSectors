@@ -33,7 +33,7 @@ class SectorController(
     fun heartbeat(message: SectorHeartbeat, connection: Connection): Unit {
         recordSectorHeartbeat(
             gateway = ConnectionGateway(connection),
-            stats = SectorStats(onlinePlayers = message.onlinePlayers, tps = message.tps),
+            stats = SectorStats(onlinePlayers = message.onlinePlayers, mspt = message.mspt),
         )
     }
 
@@ -49,6 +49,7 @@ private fun SectorRegisterRequest.toDescriptor(): SectorDescriptor =
         type = type,
         world = world,
         bounds = bounds,
+        borderTriggerDistance = borderTriggerDistance,
         spawn = spawn,
         maxPlayers = maxPlayers,
     )
@@ -64,5 +65,5 @@ private fun ActiveSector.toInfo(): SectorInfo =
         status = if (isFull) SectorStatus.FULL else SectorStatus.ONLINE,
         onlinePlayers = stats.onlinePlayers,
         maxPlayers = descriptor.maxPlayers,
-        tps = stats.tps,
+        mspt = stats.mspt,
     )

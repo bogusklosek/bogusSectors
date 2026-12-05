@@ -1,0 +1,414 @@
+package dev.klosek.sectors.paper.infra.paper.adapter
+
+import dev.klosek.sectors.common.sector.*
+import dev.klosek.sectors.common.types.BinaryData
+import dev.klosek.sectors.paper.domain.repository.PlayerStateGateway
+import dev.klosek.sectors.paper.infra.paper.event.PlayerStateApplyEvent
+import dev.klosek.sectors.paper.infra.paper.event.PlayerStateCaptureEvent
+import dev.klosek.sectors.paper.domain.exception.PlayerNotOnlineException
+import dev.klosek.sectors.paper.domain.exception.PlayerStateCaptureCancelledException
+import io.papermc.paper.datacomponent.DataComponentTypes
+import net.kyori.adventure.key.Key
+import org.bukkit.GameMode
+import org.bukkit.Location
+import org.bukkit.Material
+import org.bukkit.NamespacedKey
+import org.bukkit.Registry
+import org.bukkit.World
+import org.bukkit.attribute.Attribute
+import org.bukkit.entity.Player
+import org.bukkit.inventory.ItemStack
+import org.bukkit.plugin.Plugin
+import org.bukkit.potion.PotionEffect
+import org.bukkit.util.Vector
+import java.util.UUID
+
+class PaperPlayerStateAdapter(
+    private val plugin: Plugin,
+    private val sectorId: String,
+    private val world: World,
+    private val bounds: SectorBounds,
+    private val remoteRespawnPoints: RemoteRespawnPoints,
+) : PlayerStateGateway {
+
+    override fun capture(playerId: UUID): PlayerState {
+        val player = onlinePlayer(playerId)
+
+        val event = PlayerStateCaptureEvent(player, readState(player))
+        if (plugin.isEnabled) plugin.server.pluginManager.callEvent(event)
+        if (event.isCancelled) throw PlayerStateCaptureCancelledException(playerId)
+
+        return event.state
+    }
+
+    override fun apply(state: PlayerState) {
+        val player = onlinePlayer(state.uuid)
+
+        val event = PlayerStateApplyEvent(player, state)
+        if (plugin.isEnabled) plugin.server.pluginManager.callEvent(event)
+        if (event.isCancelled) return
+
+        writeState(player, event.state)
+    }
+
+    private fun onlinePlayer(playerId: UUID): Player {
+        check(plugin.server.isPrimaryThread) {
+            "Player state operations must run on the server thread"
+        }
+
+        return plugin.server.getPlayer(playerId)
+            ?: throw PlayerNotOnlineException(playerId)
+    }
+
+    private fun readState(player: Player): PlayerState {
+        return PlayerState(
+            uuid = player.uniqueId,
+            lastSector = sectorId,
+            name = player.name,
+            clientVersion = player.protocolVersion.toString(),
+
+            inventoryData = BinaryData(
+                ItemStack.serializeItemsAsBytes(
+                    player.inventory.contents
+                )
+            ),
+            enderChestData = BinaryData(
+                ItemStack.serializeItemsAsBytes(
+                    player.enderChest.contents
+                )
+            ),
+            heldSlot = player.inventory.heldItemSlot,
+
+            effects = captureEffects(player),
+            attributes = captureAttributes(player),
+            itemCooldowns = captureCooldowns(player),
+
+            health = SectorPlayerHealth(
+                current = player.health,
+                absorption = player.absorptionAmount,
+                noDamageTicks = player.noDamageTicks,
+                maximumNoDamageTicks = player.maximumNoDamageTicks,
+                lastDamage = player.lastDamage,
+            ),
+
+            hunger = SectorPlayerHunger(
+                foodLevel = player.foodLevel,
+                saturation = player.saturation,
+                exhaustion = player.exhaustion,
+            ),
+
+            air = SectorPlayerAir(
+                remaining = player.remainingAir,
+                maximum = player.maximumAir,
+            ),
+
+            experience = SectorPlayerExperience(
+                level = player.level,
+                progress = player.exp,
+                totalExperience = player.totalExperience,
+            ),
+
+            movement = SectorPlayerMovement(
+                allowFlight = player.allowFlight,
+                flying = player.isFlying,
+                gliding = player.isGliding,
+
+                flySpeed = player.flySpeed,
+                walkSpeed = player.walkSpeed,
+
+                fallDistance = player.fallDistance,
+                velocity = SectorPlayerVelocity(
+                    x = player.velocity.x,
+                    y = player.velocity.y,
+                    z = player.velocity.z,
+                ),
+            ),
+
+            gameMode = SectorPlayerGameMode.valueOf(
+                player.gameMode.name
+            ),
+
+            fireTicks = player.fireTicks,
+            freezeTicks = player.freezeTicks,
+            respawnPoint = captureRespawnPoint(player),
+        )
+    }
+
+    private fun writeState(
+        player: Player,
+        state: PlayerState,
+    ) {
+        val inventory = ItemStack.deserializeItemsFromBytes(
+            state.inventoryData.value
+        )
+
+        val enderChest = ItemStack.deserializeItemsFromBytes(
+            state.enderChestData.value
+        )
+
+        require(inventory.size == player.inventory.size) {
+            "Invalid player inventory size"
+        }
+
+        require(enderChest.size == player.enderChest.size) {
+            "Invalid ender chest size"
+        }
+
+        require(state.heldSlot in 0..8) {
+            "Invalid held slot: ${state.heldSlot}"
+        }
+
+        player.gameMode = GameMode.valueOf(state.gameMode.name)
+
+        clearCooldowns(player)
+
+        player.inventory.setContents(inventory)
+        player.enderChest.setContents(enderChest)
+        player.inventory.heldItemSlot = state.heldSlot
+
+        applyAttributes(player, state.attributes)
+        applyEffects(player, state.effects)
+        applyCooldowns(player, state.itemCooldowns)
+
+        applyHealth(player, state.health)
+        applyHunger(player, state.hunger)
+        applyAir(player, state.air)
+        applyExperience(player, state.experience)
+
+        player.fireTicks = state.fireTicks
+        player.freezeTicks = state.freezeTicks
+
+        applyMovement(player, state.movement)
+        applyRespawnPoint(player = player, point = state.respawnPoint)
+    }
+
+    private fun captureEffects(
+        player: Player,
+    ): List<SectorPlayerEffect> {
+        return player.activePotionEffects.map { effect ->
+            SectorPlayerEffect(
+                type = effect.type.key.toString(),
+                duration = effect.duration,
+                amplifier = effect.amplifier,
+                ambient = effect.isAmbient,
+                particles = effect.hasParticles(),
+                icon = effect.hasIcon(),
+            )
+        }
+    }
+
+    private fun applyEffects(
+        player: Player,
+        effects: List<SectorPlayerEffect>,
+    ) {
+        player.activePotionEffects.forEach { effect ->
+            player.removePotionEffect(effect.type)
+        }
+
+        effects.forEach { effect ->
+            val key = parseKey(effect.type)
+            val type = Registry.MOB_EFFECT.get(key)
+                ?: return@forEach
+
+            player.addPotionEffect(
+                PotionEffect(
+                    type,
+                    effect.duration,
+                    effect.amplifier,
+                    effect.ambient,
+                    effect.particles,
+                    effect.icon,
+                )
+            )
+        }
+    }
+
+    private fun captureAttributes(
+        player: Player,
+    ): Map<String, Double> {
+        return Registry.ATTRIBUTE.mapNotNull { attribute ->
+            val instance = player.getAttribute(attribute)
+                ?: return@mapNotNull null
+
+            attribute.key.toString() to instance.baseValue
+        }.toMap()
+    }
+
+    private fun applyAttributes(
+        player: Player,
+        attributes: Map<String, Double>,
+    ) {
+        attributes.forEach { (type, value) ->
+            val attribute = Registry.ATTRIBUTE.get(parseKey(type))
+                ?: return@forEach
+
+            val instance = player.getAttribute(attribute)
+                ?: return@forEach
+
+            instance.baseValue = value
+        }
+    }
+
+    private fun captureCooldowns(
+        player: Player,
+    ): List<SectorPlayerItemCooldown> {
+        return cooldownKeys(player).mapNotNull { type ->
+            val ticks = player.getCooldown(type)
+
+            if (ticks <= 0) {
+                return@mapNotNull null
+            }
+
+            SectorPlayerItemCooldown(
+                type = type.asString(),
+                remainingTicks = ticks,
+            )
+        }.toList()
+    }
+
+    private fun clearCooldowns(player: Player) {
+        cooldownKeys(player).forEach { key ->
+            if (player.getCooldown(key) > 0) {
+                player.setCooldown(key, 0)
+            }
+        }
+    }
+
+    private fun applyCooldowns(
+        player: Player,
+        cooldowns: List<SectorPlayerItemCooldown>,
+    ) {
+        cooldowns.forEach { cooldown ->
+            player.setCooldown(
+                Key.key(cooldown.type),
+                cooldown.remainingTicks.coerceAtLeast(0),
+            )
+        }
+    }
+
+    // A cooldown can outlive the last item of its type, so every item type is checked, not only the ones held.
+    private fun cooldownKeys(player: Player): Sequence<Key> {
+        val groups = buildSet {
+            val items = player.inventory.contents.asSequence() +
+                    player.enderChest.contents.asSequence()
+
+            items.filterNotNull().forEach { item ->
+                if (item.type.isAir) {
+                    return@forEach
+                }
+
+                val group = item
+                    .getData(DataComponentTypes.USE_COOLDOWN)
+                    ?.cooldownGroup()
+
+                if (group != null) {
+                    add(group)
+                }
+            }
+        }
+
+        return MATERIAL_COOLDOWN_KEYS.asSequence() + groups.asSequence()
+    }
+
+    private fun applyHealth(
+        player: Player,
+        health: SectorPlayerHealth,
+    ) {
+        val maximumHealth = checkNotNull(player.getAttribute(Attribute.MAX_HEALTH)) {
+            "Player ${player.uniqueId} has no max health attribute"
+        }.value
+
+        player.health = health.current.coerceIn(
+            minimumValue = 0.0,
+            maximumValue = maximumHealth,
+        )
+
+        player.absorptionAmount = health.absorption
+
+        player.maximumNoDamageTicks = health.maximumNoDamageTicks
+        player.noDamageTicks = health.noDamageTicks
+        player.lastDamage = health.lastDamage
+    }
+
+    private fun applyHunger(
+        player: Player,
+        hunger: SectorPlayerHunger,
+    ) {
+        player.foodLevel = hunger.foodLevel
+        player.saturation = hunger.saturation
+        player.exhaustion = hunger.exhaustion
+    }
+
+    private fun applyAir(
+        player: Player,
+        air: SectorPlayerAir,
+    ) {
+        player.maximumAir = air.maximum
+        player.remainingAir = air.remaining
+    }
+
+    private fun applyExperience(
+        player: Player,
+        experience: SectorPlayerExperience,
+    ) {
+        player.totalExperience = experience.totalExperience
+        player.level = experience.level
+        player.exp = experience.progress
+    }
+
+    private fun applyMovement(
+        player: Player,
+        movement: SectorPlayerMovement,
+    ) {
+        player.flySpeed = movement.flySpeed
+        player.walkSpeed = movement.walkSpeed
+
+        player.allowFlight = movement.allowFlight
+        player.isFlying = movement.allowFlight && movement.flying
+        player.isGliding = movement.gliding
+
+        player.fallDistance = movement.fallDistance
+
+        player.velocity = Vector(
+            movement.velocity.x,
+            movement.velocity.y,
+            movement.velocity.z,
+        )
+    }
+
+    private fun captureRespawnPoint(player: Player): SectorRespawnPoint? {
+        val location = player.getRespawnLocation(false)?.takeIf { it.world === world }
+            ?: return remoteRespawnPoints.get(player)
+        return SectorRespawnPoint(x = location.x, y = location.y, z = location.z, yaw = location.yaw)
+    }
+
+    // The server drops a respawn point it cannot find in its worlds, so one on another sector is kept in remoteRespawnPoints.
+    private fun applyRespawnPoint(player: Player, point: SectorRespawnPoint?) {
+        val location = point?.let { Location(world, it.x, it.y, it.z, it.yaw, 0f) }
+        if (location != null && bounds.contains(blockX = location.blockX, blockZ = location.blockZ)) {
+            player.setRespawnLocation(location, false)
+            remoteRespawnPoints.set(player = player, point = null)
+            return
+        }
+        player.setRespawnLocation(null, false)
+        remoteRespawnPoints.set(player = player, point = point)
+    }
+
+    private fun parseKey(value: String): NamespacedKey {
+        return requireNotNull(NamespacedKey.fromString(value)) {
+            "Invalid namespaced key: $value"
+        }
+    }
+
+    private companion object {
+
+        // Keys built once, so a capture does not parse about 1500 strings.
+        val MATERIAL_COOLDOWN_KEYS: List<Key> by lazy {
+            Material.entries
+                .asSequence()
+                .filter { !it.isLegacy && it.isItem && !it.isAir }
+                .map<Material, Key> { it.key }
+                .toList()
+        }
+    }
+}

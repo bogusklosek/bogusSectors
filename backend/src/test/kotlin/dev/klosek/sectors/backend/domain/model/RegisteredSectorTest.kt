@@ -9,7 +9,7 @@ import java.time.Duration
 class RegisteredSectorTest {
     private val timeout = Duration.ofSeconds(5)
     private val spawn = sectorOf("spawn")
-    private val stats = SectorStats(onlinePlayers = 3, tps = 19.5)
+    private val stats = SectorStats(onlinePlayers = 3, mspt = 20.0)
     private val registered = RegisteredSector(descriptor = spawn, gateway = FakeGateway(serial = 1))
 
     @Test
@@ -18,6 +18,14 @@ class RegisteredSectorTest {
 
         assertThat(beat.stats).isEqualTo(stats)
         assertThat(beat.lastHeartbeatNanos).isEqualTo(42L)
+    }
+
+    @Test
+    fun `reserved slots last until the next heartbeat`() {
+        val reserved = registered.heartbeat(stats = stats, nowNanos = 0L).reserveSlot().reserveSlot()
+
+        assertThat(reserved.toActiveSector()?.reservedSlots).isEqualTo(2)
+        assertThat(reserved.heartbeat(stats = stats, nowNanos = 1L).toActiveSector()?.reservedSlots).isZero()
     }
 
     @Test

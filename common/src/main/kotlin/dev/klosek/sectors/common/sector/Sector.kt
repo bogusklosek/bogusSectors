@@ -13,7 +13,7 @@ data class SectorInfo(
     val status: SectorStatus,
     val onlinePlayers: Int,
     val maxPlayers: Int,
-    val tps: Double,
+    val mspt: Double,
 )
 
 enum class SectorType {
@@ -28,13 +28,16 @@ enum class SectorStatus {
     ONLINE, FULL, STARTING, OFFLINE
 }
 
+/** Inclusive block coordinates: a sector's edges lie at [minX] and [maxX] + 1 (likewise for z). */
 @Serializable
 data class SectorBounds(
     val minX: Int,
     val minZ: Int,
     val maxX: Int,
     val maxZ: Int
-)
+) {
+    fun contains(blockX: Int, blockZ: Int): Boolean = blockX in minX..maxX && blockZ in minZ..maxZ
+}
 
 @Serializable
 data class SpawnPoint(

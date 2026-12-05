@@ -20,6 +20,7 @@ dependencies {
     testImplementation(libs.spring.boot.starter.data.mongodb.test)
     testImplementation(libs.spring.boot.testcontainers)
     testImplementation(libs.testcontainers.mongodb)
+    testImplementation(libs.testcontainers.junit.jupiter)
     testImplementation(libs.netty.pkitesting)
     testImplementation(testFixtures(project(":common")))
     testRuntimeOnly(libs.junit.platform.launcher)

@@ -9,15 +9,34 @@ import dev.klosek.sectors.common.registration.ProxyRegisterRequest
 import dev.klosek.sectors.common.registration.ProxyRegisterResponse
 import dev.klosek.sectors.common.registration.SectorRegisterRequest
 import dev.klosek.sectors.common.registration.SectorRegisterResponse
+import dev.klosek.sectors.common.sector.PlayerJoinRequest
+import dev.klosek.sectors.common.sector.PlayerJoinResponse
+import dev.klosek.sectors.common.sector.PlayerRouteRequest
+import dev.klosek.sectors.common.sector.PlayerRouteResponse
+import dev.klosek.sectors.common.sector.PlayerStateSaveRequest
+import dev.klosek.sectors.common.sector.PlayerStateSaveResponse
 import dev.klosek.sectors.common.sector.SectorBounds
 import dev.klosek.sectors.common.sector.SectorHeartbeat
 import dev.klosek.sectors.common.sector.SectorInfo
 import dev.klosek.sectors.common.sector.SectorListRequest
 import dev.klosek.sectors.common.sector.SectorListResponse
+import dev.klosek.sectors.common.sector.SectorRespawnPoint
 import dev.klosek.sectors.common.sector.SectorStatus
 import dev.klosek.sectors.common.sector.SectorType
 import dev.klosek.sectors.common.sector.SpawnPoint
 import dev.klosek.sectors.common.sector.WorldType
+import dev.klosek.sectors.common.sector.playerStateOf
+import dev.klosek.sectors.common.transfer.PlayerTransferRequest
+import dev.klosek.sectors.common.transfer.PlayerTransferResponse
+import dev.klosek.sectors.common.transfer.ProxyMovePlayerRequest
+import dev.klosek.sectors.common.transfer.ProxyMovePlayerResponse
+import dev.klosek.sectors.common.transfer.SectorLocation
+import dev.klosek.sectors.common.transfer.TransferCancelledReason
+import dev.klosek.sectors.common.transfer.TransferEntities
+import dev.klosek.sectors.common.transfer.TransferRefusedReason
+import dev.klosek.sectors.common.transfer.TransferResult
+import dev.klosek.sectors.common.types.BinaryData
+import java.util.UUID
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.protobuf.ProtoBuf
 import kotlin.test.Test
@@ -46,6 +65,7 @@ class SectorsProtocolTest {
                 type = SectorType.SPAWN,
                 world = WorldType.OVERWORLD,
                 bounds = SectorBounds(minX = -100, minZ = -100, maxX = 100, maxZ = 100),
+                borderTriggerDistance = 3.0,
                 spawn = SpawnPoint(x = 0, y = 64, z = 0, yaw = 0, pitch = 0),
                 maxPlayers = 100,
             ),
@@ -68,7 +88,7 @@ class SectorsProtocolTest {
         assertRoundTrip(type.requestSerializer, SectorListRequest)
         assertRoundTrip(
             type.responseSerializer,
-            SectorListResponse(sectors = listOf(sector("spawn", tps = 19.8), sector("world", tps = 20.0))),
+            SectorListResponse(sectors = listOf(sector("spawn", mspt = 19.8), sector("world", mspt = 20.0))),
         )
     }
 
@@ -76,7 +96,85 @@ class SectorsProtocolTest {
     fun heartbeatRoundTrips() {
         val type = catalogMessage<SectorHeartbeat>()
 
-        assertRoundTrip(type.serializer, SectorHeartbeat(onlinePlayers = 12, tps = 19.95))
+        assertRoundTrip(type.serializer, SectorHeartbeat(onlinePlayers = 12, mspt = 23.4))
+    }
+
+    @Test
+    fun playerJoinRequestAndResponseRoundTrip() {
+        val type = catalogRequest<PlayerJoinRequest, PlayerJoinResponse>()
+
+        assertRoundTrip(type.requestSerializer, PlayerJoinRequest(uuid = UUID(0L, 1L)))
+        assertRoundTrip(type.responseSerializer, PlayerJoinResponse(accepted = true, state = playerStateOf()))
+        assertRoundTrip(type.responseSerializer, PlayerJoinResponse(accepted = false, state = null))
+        assertRoundTrip(
+            type.responseSerializer,
+            PlayerJoinResponse(
+                accepted = true,
+                state = playerStateOf().copy(respawnPoint = SectorRespawnPoint(x = 12.0, y = 65.0, z = -4.0, yaw = 90.0f)),
+                targetLocation = SectorLocation(x = 1.5, y = 70.0, z = -3.5, yaw = 180.0f, pitch = 0.0f),
+                transferCooldownMillis = 15_000,
+                respawn = true,
+                entities = TransferEntities(
+                    vehicle = BinaryData(byteArrayOf(10, 0, 1)),
+                    leashed = listOf(BinaryData(byteArrayOf(10, 0, 2)), BinaryData(byteArrayOf(10, 0, 3))),
+                ),
+            ),
+        )
+    }
+
+    @Test
+    fun playerRouteRequestAndResponseRoundTrip() {
+        val type = catalogRequest<PlayerRouteRequest, PlayerRouteResponse>()
+
+        assertRoundTrip(type.requestSerializer, PlayerRouteRequest(uuid = UUID(0L, 1L)))
+        assertRoundTrip(type.responseSerializer, PlayerRouteResponse(sector = "spawn"))
+        assertRoundTrip(type.responseSerializer, PlayerRouteResponse(sector = null))
+    }
+
+    @Test
+    fun playerStateSaveRequestAndResponseRoundTrip() {
+        val type = catalogRequest<PlayerStateSaveRequest, PlayerStateSaveResponse>()
+
+        assertRoundTrip(type.requestSerializer, PlayerStateSaveRequest(state = playerStateOf()))
+        assertRoundTrip(type.responseSerializer, PlayerStateSaveResponse(saved = true))
+    }
+
+    @Test
+    fun playerTransferRequestAndResponseRoundTrip() {
+        val type = catalogRequest<PlayerTransferRequest, PlayerTransferResponse>()
+
+        assertRoundTrip(
+            type.requestSerializer,
+            PlayerTransferRequest(
+                uuid = UUID(0L, 1L),
+                fromLocation = SectorLocation(x = 100.5, y = 64.0, z = -20.25, yaw = 90.0f, pitch = 10.0f),
+                toLocation = SectorLocation(x = 101.0, y = 64.5, z = -20.0, yaw = 85.0f, pitch = 5.0f),
+                state = playerStateOf(),
+                respawn = true,
+                entities = TransferEntities(leashed = listOf(BinaryData(byteArrayOf(10, 0, 4)))),
+            ),
+        )
+        assertRoundTrip(type.responseSerializer, PlayerTransferResponse(result = TransferResult.Accepted))
+        assertRoundTrip(
+            type.responseSerializer,
+            PlayerTransferResponse(result = TransferResult.Refused(TransferRefusedReason.PROXY_OFFLINE)),
+        )
+        assertRoundTrip(
+            type.responseSerializer,
+            PlayerTransferResponse(result = TransferResult.Cancelled(TransferCancelledReason.PLAYER_DIED)),
+        )
+    }
+
+    @Test
+    fun proxyMovePlayerRequestAndResponseRoundTrip() {
+        val type = catalogRequest<ProxyMovePlayerRequest, ProxyMovePlayerResponse>()
+
+        assertRoundTrip(type.requestSerializer, ProxyMovePlayerRequest(uuid = UUID(0L, 1L), server = "world"))
+        assertRoundTrip(type.responseSerializer, ProxyMovePlayerResponse(refusedReason = null))
+        assertRoundTrip(
+            type.responseSerializer,
+            ProxyMovePlayerResponse(refusedReason = TransferRefusedReason.UNKNOWN_SECTOR),
+        )
     }
 
     // The catalog entry for a class is, by construction, the type registered for that class.
@@ -94,7 +192,7 @@ class SectorsProtocolTest {
         assertEquals(value, ProtoBuf.decodeFromByteArray(serializer, bytes))
     }
 
-    private fun sector(id: String, tps: Double): SectorInfo =
+    private fun sector(id: String, mspt: Double): SectorInfo =
         SectorInfo(
             id = id,
             name = "Sector $id",
@@ -105,6 +203,6 @@ class SectorsProtocolTest {
             status = SectorStatus.ONLINE,
             onlinePlayers = 7,
             maxPlayers = 100,
-            tps = tps,
+            mspt = mspt,
         )
 }

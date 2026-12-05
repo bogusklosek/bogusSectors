@@ -1,6 +1,7 @@
 package dev.klosek.sectors.common.connection
 
 import dev.klosek.sectors.common.protocol.ErrorCode
+import dev.klosek.sectors.common.protocol.PROTOCOL_VERSION
 import dev.klosek.sectors.common.registration.ProxyRegisterRequest
 import io.netty.buffer.ByteBuf
 import kotlin.test.AfterTest
@@ -89,7 +90,7 @@ class RegistrationGateTest {
         pair.client.channel.runPendingTasks()
         val registerFrame = checkNotNull(pair.client.channel.readOutbound<ByteBuf>())
         // Length prefix (4 bytes) and kind (1 byte) come first; the protocol version is the u16 after them.
-        registerFrame.setShort(5, 2)
+        registerFrame.setShort(5, PROTOCOL_VERSION + 1)
         pair.server.channel.writeInbound(registerFrame)
         pair.settle()
 

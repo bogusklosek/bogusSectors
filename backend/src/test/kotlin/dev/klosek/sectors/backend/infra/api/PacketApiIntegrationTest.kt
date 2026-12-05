@@ -68,7 +68,7 @@ class PacketApiIntegrationTest {
         val proxy = connect(ProxyRegisterRequest)
         val sector = connect(sectorRegistration("spawn"))
 
-        assertThat(sector.send(SectorHeartbeat(onlinePlayers = 3, tps = 19.5))).isTrue()
+        assertThat(sector.send(SectorHeartbeat(onlinePlayers = 3, mspt = 20.0))).isTrue()
 
         eventually("the sector to be listed") { listed(proxy).isNotEmpty() }
         assertThat(listed(proxy).map { it.id to it.onlinePlayers }).containsExactly("spawn" to 3)
@@ -78,12 +78,12 @@ class PacketApiIntegrationTest {
     fun `a second session with the same sector id replaces the first`() {
         val proxy = connect(ProxyRegisterRequest)
         val first = connect(sectorRegistration("spawn"))
-        first.send(SectorHeartbeat(onlinePlayers = 1, tps = 20.0))
+        first.send(SectorHeartbeat(onlinePlayers = 1, mspt = 20.0))
         eventually("the first session to be listed") { listed(proxy).isNotEmpty() }
 
         val second = connect(sectorRegistration("spawn"))
         eventually("the first session to be closed by GOAWAY") { first.state == ClientState.CLOSED }
-        second.send(SectorHeartbeat(onlinePlayers = 2, tps = 20.0))
+        second.send(SectorHeartbeat(onlinePlayers = 2, mspt = 20.0))
 
         eventually("the second session to be listed") { listed(proxy).isNotEmpty() }
         assertThat(listed(proxy).map { it.id to it.onlinePlayers }).containsExactly("spawn" to 2)
@@ -93,7 +93,7 @@ class PacketApiIntegrationTest {
     fun `a sector whose connection closes leaves the list`() {
         val proxy = connect(ProxyRegisterRequest)
         val sector = connect(sectorRegistration("spawn"))
-        sector.send(SectorHeartbeat(onlinePlayers = 1, tps = 20.0))
+        sector.send(SectorHeartbeat(onlinePlayers = 1, mspt = 20.0))
         eventually("the sector to be listed") { listed(proxy).isNotEmpty() }
 
         sector.close().get(TIMEOUT_SECONDS, TimeUnit.SECONDS)
@@ -105,7 +105,7 @@ class PacketApiIntegrationTest {
     fun `a sector without heartbeats is evicted from the list`() {
         val proxy = connect(ProxyRegisterRequest)
         val sector = connect(sectorRegistration("spawn"))
-        sector.send(SectorHeartbeat(onlinePlayers = 1, tps = 20.0))
+        sector.send(SectorHeartbeat(onlinePlayers = 1, mspt = 20.0))
         eventually("the sector to be listed") { listed(proxy).isNotEmpty() }
 
         eventually("the silent sector to be evicted", timeout = 10.seconds) { listed(proxy).isEmpty() }
@@ -125,7 +125,7 @@ class PacketApiIntegrationTest {
 
         assertThat(gateway.request(SectorListRequest).get(TIMEOUT_SECONDS, TimeUnit.SECONDS))
             .isEqualTo(SectorListResponse(sectors = emptyList()))
-        assertThat(gateway.send(SectorHeartbeat(onlinePlayers = 4, tps = 18.0))).isTrue()
+        assertThat(gateway.send(SectorHeartbeat(onlinePlayers = 4, mspt = 20.0))).isTrue()
         assertThat(heartbeats.get(TIMEOUT_SECONDS, TimeUnit.SECONDS).onlinePlayers).isEqualTo(4)
     }
 
@@ -173,6 +173,7 @@ class PacketApiIntegrationTest {
             type = SectorType.WORLD,
             world = WorldType.OVERWORLD,
             bounds = SectorBounds(minX = 0, minZ = 0, maxX = 100, maxZ = 100),
+            borderTriggerDistance = 3.0,
             spawn = SpawnPoint(x = 0, y = 64, z = 0, yaw = 0, pitch = 0),
             maxPlayers = 50,
         )

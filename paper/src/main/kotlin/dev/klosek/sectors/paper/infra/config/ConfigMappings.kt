@@ -8,13 +8,15 @@ import dev.klosek.sectors.common.sector.SectorBounds
 import dev.klosek.sectors.common.sector.SpawnPoint
 import dev.klosek.sectors.common.sector.WorldType
 import io.netty.handler.ssl.SslProvider
+import net.kyori.adventure.bossbar.BossBar
 import org.bukkit.World
 import java.nio.file.Path
 import kotlin.math.roundToInt
 
 private val SSL_PROVIDER = SslProvider.JDK
 private val TRANSPORT = TransportType.AUTO
-private const val MAX_FRAME_BYTES = 1024 * 1024
+// Must match the backend's sectors.server.max-frame-bytes; a player state has to fit in one frame.
+private const val MAX_FRAME_BYTES = 8 * 1024 * 1024
 private const val HANDLER_THREADS = 1
 private const val MILLISECONDS_PER_TICK = 50L
 
@@ -43,6 +45,9 @@ fun ServerSettings.toBackendClientSettings(dataFolder: Path): BackendClientSetti
 fun ServerSettings.heartbeatPeriodTicks(): Long =
     (heartbeatInterval.inWholeMilliseconds / MILLISECONDS_PER_TICK).coerceAtLeast(1L)
 
+/** The autosave saves one slot per second, so the players are spread over this many slots. */
+fun ServerSettings.autosaveSlots(): Int = autosaveInterval.inWholeSeconds.coerceIn(minimumValue = 1L, maximumValue = Int.MAX_VALUE.toLong()).toInt()
+
 fun SectorSettings.toRegisterRequest(environment: World.Environment): SectorRegisterRequest =
     SectorRegisterRequest(
         id = id,
@@ -55,6 +60,7 @@ fun SectorSettings.toRegisterRequest(environment: World.Environment): SectorRegi
             maxX = maxX,
             maxZ = maxZ,
         ),
+        borderTriggerDistance = borderTriggerDistance,
         spawn = SpawnPoint(
             x = spawn.x.roundToInt(),
             y = spawn.y.roundToInt(),
@@ -64,6 +70,16 @@ fun SectorSettings.toRegisterRequest(environment: World.Environment): SectorRegi
         ),
         maxPlayers = maxPlayers,
     )
+
+fun BorderWarningSettings.bossBarColor(): BossBar.Color =
+    requireNotNull(BossBar.Color.NAMES.value(bossbarColor.lowercase())) {
+        "unknown boss bar color $bossbarColor, expected one of ${BossBar.Color.NAMES.keys()}"
+    }
+
+fun BorderWarningSettings.bossBarOverlay(): BossBar.Overlay =
+    requireNotNull(BossBar.Overlay.NAMES.value(bossbarOverlay.lowercase())) {
+        "unknown boss bar overlay $bossbarOverlay, expected one of ${BossBar.Overlay.NAMES.keys()}"
+    }
 
 private fun SectorSettings.worldTypeOf(environment: World.Environment): WorldType {
     val type = when (environment) {

@@ -8,5 +8,5 @@ import kotlinx.serialization.Serializable
 @SerialName("sectors.heartbeat")
 data class SectorHeartbeat(
     val onlinePlayers: Int,
-    val tps: Double,
+    val mspt: Double,
 ) : Message

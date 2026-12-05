@@ -1,0 +1,161 @@
+package dev.klosek.sectors.backend.infra.persistence.mapper
+
+import dev.klosek.sectors.backend.infra.persistence.document.AirDocument
+import dev.klosek.sectors.backend.infra.persistence.document.AttributeDocument
+import dev.klosek.sectors.backend.infra.persistence.document.EffectDocument
+import dev.klosek.sectors.backend.infra.persistence.document.ExperienceDocument
+import dev.klosek.sectors.backend.infra.persistence.document.HealthDocument
+import dev.klosek.sectors.backend.infra.persistence.document.HungerDocument
+import dev.klosek.sectors.backend.infra.persistence.document.ItemCooldownDocument
+import dev.klosek.sectors.backend.infra.persistence.document.MovementDocument
+import dev.klosek.sectors.backend.infra.persistence.document.PlayerStateDocument
+import dev.klosek.sectors.backend.infra.persistence.document.RespawnPointDocument
+import dev.klosek.sectors.backend.infra.persistence.document.VelocityDocument
+import dev.klosek.sectors.common.sector.PlayerState
+import dev.klosek.sectors.common.sector.SectorPlayerAir
+import dev.klosek.sectors.common.sector.SectorPlayerEffect
+import dev.klosek.sectors.common.sector.SectorPlayerExperience
+import dev.klosek.sectors.common.sector.SectorPlayerGameMode
+import dev.klosek.sectors.common.sector.SectorPlayerHealth
+import dev.klosek.sectors.common.sector.SectorPlayerHunger
+import dev.klosek.sectors.common.sector.SectorPlayerItemCooldown
+import dev.klosek.sectors.common.sector.SectorPlayerMovement
+import dev.klosek.sectors.common.sector.SectorPlayerVelocity
+import dev.klosek.sectors.common.sector.SectorRespawnPoint
+import dev.klosek.sectors.common.types.BinaryData
+
+fun PlayerState.toDocument(): PlayerStateDocument =
+    PlayerStateDocument(
+        id = uuid,
+        lastSector = lastSector,
+        name = name,
+        clientVersion = clientVersion,
+        inventoryData = inventoryData.value,
+        enderChestData = enderChestData.value,
+        heldSlot = heldSlot,
+        effects = effects.map { effect -> effect.toDocument() },
+        attributes = attributes.map { (key, value) -> AttributeDocument(key = key, value = value) },
+        itemCooldowns = itemCooldowns.map { cooldown -> cooldown.toDocument() },
+        health = health.toDocument(),
+        hunger = hunger.toDocument(),
+        air = air.toDocument(),
+        experience = experience.toDocument(),
+        movement = movement.toDocument(),
+        gameMode = gameMode.name,
+        fireTicks = fireTicks,
+        freezeTicks = freezeTicks,
+        respawnPoint = respawnPoint?.toDocument(),
+    )
+
+fun PlayerStateDocument.toPlayerState(): PlayerState =
+    PlayerState(
+        uuid = id,
+        lastSector = lastSector,
+        name = name,
+        clientVersion = clientVersion,
+        inventoryData = BinaryData(inventoryData),
+        enderChestData = BinaryData(enderChestData),
+        heldSlot = heldSlot,
+        effects = effects.map { effect -> effect.toModel() },
+        attributes = attributes.associate { attribute -> attribute.key to attribute.value },
+        itemCooldowns = itemCooldowns.map { cooldown -> cooldown.toModel() },
+        health = health.toModel(),
+        hunger = hunger.toModel(),
+        air = air.toModel(),
+        experience = experience.toModel(),
+        movement = movement.toModel(),
+        gameMode = SectorPlayerGameMode.valueOf(gameMode),
+        fireTicks = fireTicks,
+        freezeTicks = freezeTicks,
+        respawnPoint = respawnPoint?.toModel(),
+    )
+
+private fun SectorPlayerEffect.toDocument(): EffectDocument =
+    EffectDocument(
+        type = type,
+        duration = duration,
+        amplifier = amplifier,
+        ambient = ambient,
+        particles = particles,
+        icon = icon,
+    )
+
+private fun EffectDocument.toModel(): SectorPlayerEffect =
+    SectorPlayerEffect(
+        type = type,
+        duration = duration,
+        amplifier = amplifier,
+        ambient = ambient,
+        particles = particles,
+        icon = icon,
+    )
+
+private fun SectorPlayerItemCooldown.toDocument(): ItemCooldownDocument =
+    ItemCooldownDocument(type = type, remainingTicks = remainingTicks)
+
+private fun ItemCooldownDocument.toModel(): SectorPlayerItemCooldown =
+    SectorPlayerItemCooldown(type = type, remainingTicks = remainingTicks)
+
+private fun SectorPlayerHealth.toDocument(): HealthDocument =
+    HealthDocument(
+        current = current,
+        absorption = absorption,
+        noDamageTicks = noDamageTicks,
+        maximumNoDamageTicks = maximumNoDamageTicks,
+        lastDamage = lastDamage,
+    )
+
+private fun HealthDocument.toModel(): SectorPlayerHealth =
+    SectorPlayerHealth(
+        current = current,
+        absorption = absorption,
+        noDamageTicks = noDamageTicks,
+        maximumNoDamageTicks = maximumNoDamageTicks,
+        lastDamage = lastDamage,
+    )
+
+private fun SectorPlayerHunger.toDocument(): HungerDocument =
+    HungerDocument(foodLevel = foodLevel, saturation = saturation, exhaustion = exhaustion)
+
+private fun HungerDocument.toModel(): SectorPlayerHunger =
+    SectorPlayerHunger(foodLevel = foodLevel, saturation = saturation, exhaustion = exhaustion)
+
+private fun SectorPlayerAir.toDocument(): AirDocument = AirDocument(remaining = remaining, maximum = maximum)
+
+private fun AirDocument.toModel(): SectorPlayerAir = SectorPlayerAir(remaining = remaining, maximum = maximum)
+
+private fun SectorPlayerExperience.toDocument(): ExperienceDocument =
+    ExperienceDocument(level = level, progress = progress, totalExperience = totalExperience)
+
+private fun ExperienceDocument.toModel(): SectorPlayerExperience =
+    SectorPlayerExperience(level = level, progress = progress, totalExperience = totalExperience)
+
+private fun SectorPlayerMovement.toDocument(): MovementDocument =
+    MovementDocument(
+        allowFlight = allowFlight,
+        flying = flying,
+        gliding = gliding,
+        flySpeed = flySpeed,
+        walkSpeed = walkSpeed,
+        fallDistance = fallDistance,
+        velocity = velocity.toDocument(),
+    )
+
+private fun MovementDocument.toModel(): SectorPlayerMovement =
+    SectorPlayerMovement(
+        allowFlight = allowFlight,
+        flying = flying,
+        gliding = gliding,
+        flySpeed = flySpeed,
+        walkSpeed = walkSpeed,
+        fallDistance = fallDistance,
+        velocity = velocity.toModel(),
+    )
+
+private fun SectorPlayerVelocity.toDocument(): VelocityDocument = VelocityDocument(x = x, y = y, z = z)
+
+private fun VelocityDocument.toModel(): SectorPlayerVelocity = SectorPlayerVelocity(x = x, y = y, z = z)
+
+private fun SectorRespawnPoint.toDocument(): RespawnPointDocument = RespawnPointDocument(x = x, y = y, z = z, yaw = yaw)
+
+private fun RespawnPointDocument.toModel(): SectorRespawnPoint = SectorRespawnPoint(x = x, y = y, z = z, yaw = yaw)

@@ -102,7 +102,7 @@ class SectorRegistrationConcurrencyTest {
     }
 
     private fun heartbeatFrom(gateway: FakeGateway): Boolean =
-        recordHeartbeat(gateway = gateway, stats = SectorStats(onlinePlayers = gateway.serial, tps = 20.0))
+        recordHeartbeat(gateway = gateway, stats = SectorStats(onlinePlayers = gateway.serial, mspt = 20.0))
 
     private fun assertOutcome(openRegistrations: List<Registration>) {
         val snapshot = listActive()

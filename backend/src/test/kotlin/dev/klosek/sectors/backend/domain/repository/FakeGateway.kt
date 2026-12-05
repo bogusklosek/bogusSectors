@@ -6,7 +6,10 @@ import java.util.concurrent.CompletableFuture
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 
-internal class FakeGateway(val serial: Int) : ClientGateway {
+internal class FakeGateway(
+    val serial: Int,
+    private val onRequest: ((Request<*>) -> Any)? = null,
+) : ClientGateway {
     private val open = AtomicBoolean(true)
     val replacedCalls = AtomicInteger()
 
@@ -18,8 +21,16 @@ internal class FakeGateway(val serial: Int) : ClientGateway {
         open.set(false)
     }
 
-    override fun <R : Any> request(request: Request<R>): CompletableFuture<R> =
-        throw UnsupportedOperationException("FakeGateway does not send")
+    // A throwing answer fails the future, as a real connection does.
+    @Suppress("UNCHECKED_CAST")
+    override fun <R : Any> request(request: Request<R>): CompletableFuture<R> {
+        val answer = onRequest ?: throw UnsupportedOperationException("FakeGateway does not send")
+        return try {
+            CompletableFuture.completedFuture(answer(request) as R)
+        } catch (failure: RuntimeException) {
+            CompletableFuture.failedFuture(failure)
+        }
+    }
 
     override fun send(message: Message): Boolean =
         throw UnsupportedOperationException("FakeGateway does not send")

@@ -10,7 +10,7 @@ import org.junit.jupiter.api.Test
 
 class ListActiveSectorsUseCaseTest {
     private val spawn = sectorOf("spawn")
-    private val stats = SectorStats(onlinePlayers = 3, tps = 19.5)
+    private val stats = SectorStats(onlinePlayers = 3, mspt = 20.0)
     private val sectors = FakeSectorRepository()
     private val registerSector = RegisterSectorUseCase(sectors = sectors)
     private val recordHeartbeat = RecordSectorHeartbeatUseCase(sectors = sectors)

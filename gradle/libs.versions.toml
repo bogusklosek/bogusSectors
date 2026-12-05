@@ -47,6 +47,7 @@ spring-boot-starter-data-mongodb-test = { module = "org.springframework.boot:spr
 spring-boot-starter-test = { module = "org.springframework.boot:spring-boot-starter-test" }
 spring-boot-testcontainers = { module = "org.springframework.boot:spring-boot-testcontainers" }
 testcontainers-mongodb = { module = "org.testcontainers:testcontainers-mongodb" }
+testcontainers-junit-jupiter = { module = "org.testcontainers:testcontainers-junit-jupiter" }
 
 paper-api = { module = "io.papermc.paper:paper-api", version.ref = "paper" }
 paperink-core = { module = "com.github.bogusklosek.PaperInk:paperink-core", version.ref = "paperink" }

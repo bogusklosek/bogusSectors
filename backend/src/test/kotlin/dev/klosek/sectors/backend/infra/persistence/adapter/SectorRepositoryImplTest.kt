@@ -11,7 +11,7 @@ import org.junit.jupiter.api.Test
 class SectorRepositoryImplTest {
     private val repository = SectorRepositoryImpl()
     private val spawn = sectorOf("spawn")
-    private val stats = SectorStats(onlinePlayers = 3, tps = 19.5)
+    private val stats = SectorStats(onlinePlayers = 3, mspt = 20.0)
 
     @Test
     fun `save returns null when no sector had the id`() {

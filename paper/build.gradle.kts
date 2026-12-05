@@ -14,6 +14,7 @@ dependencies {
 
     testImplementation(libs.paper.api)
     testImplementation(libs.bundles.netty)
+    testImplementation(testFixtures(project(":common")))
     testImplementation(platform(libs.junit.bom))
     testImplementation(libs.kotlin.test.junit5)
     testRuntimeOnly(libs.junit.platform.launcher)

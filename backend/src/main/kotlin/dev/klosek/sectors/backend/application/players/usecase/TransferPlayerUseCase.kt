@@ -1,0 +1,114 @@
+package dev.klosek.sectors.backend.application.players.usecase
+
+import dev.klosek.sectors.backend.application.players.service.PlayerLocks
+import dev.klosek.sectors.backend.application.players.service.TransferCooldowns
+import dev.klosek.sectors.backend.domain.exception.TransferOutcomeUnknownException
+import dev.klosek.sectors.backend.domain.model.RegisteredSector
+import dev.klosek.sectors.backend.domain.model.Transfer
+import dev.klosek.sectors.backend.domain.repository.ClientGateway
+import dev.klosek.sectors.backend.domain.repository.ProxyRepository
+import dev.klosek.sectors.backend.domain.repository.SectorRepository
+import dev.klosek.sectors.backend.domain.repository.StateRepository
+import dev.klosek.sectors.backend.domain.repository.TransferRepository
+import dev.klosek.sectors.backend.domain.service.TransferDestinationResolver
+import dev.klosek.sectors.common.connection.ConnectionClosedException
+import dev.klosek.sectors.common.connection.RequestTimeoutException
+import dev.klosek.sectors.common.sector.PlayerState
+import dev.klosek.sectors.common.transfer.ProxyMovePlayerRequest
+import dev.klosek.sectors.common.transfer.SectorLocation
+import dev.klosek.sectors.common.transfer.TransferEntities
+import dev.klosek.sectors.common.transfer.TransferRefusedReason
+import dev.klosek.sectors.common.transfer.TransferResult
+import java.time.Duration
+import java.util.UUID
+import java.util.concurrent.CompletableFuture
+import java.util.concurrent.CompletionException
+import java.util.concurrent.Executor
+import kotlin.concurrent.withLock
+
+class TransferPlayerUseCase(
+    private val sectors: SectorRepository,
+    private val destinations: TransferDestinationResolver,
+    private val states: StateRepository,
+    private val transfers: TransferRepository,
+    private val proxies: ProxyRepository,
+    private val locks: PlayerLocks,
+    private val cooldowns: TransferCooldowns,
+    private val transferTimeout: Duration,
+    private val executor: Executor,
+    private val nanoTime: () -> Long = System::nanoTime,
+) {
+    operator fun invoke(
+        gateway: ClientGateway,
+        playerId: UUID,
+        fromLocation: SectorLocation,
+        toLocation: SectorLocation,
+        state: PlayerState,
+        respawn: Boolean,
+        entities: TransferEntities,
+    ): CompletableFuture<TransferResult> {
+        require(state.uuid == playerId) { "state belongs to ${state.uuid}, not to $playerId" }
+        val source = sectors.findByGateway(gateway)?.descriptor ?: return refused(TransferRefusedReason.PLAYER_NOT_FOUND)
+        // A respawn transfer carries a dead player to their bed, which the cooldown must not keep from them.
+        if (!respawn && !cooldowns.remaining(playerId).isZero) return refused(TransferRefusedReason.TRANSFER_COOLDOWN)
+        val destination = destinations.resolve(source = source, from = fromLocation, to = toLocation)
+            ?: return refused(TransferRefusedReason.UNKNOWN_SECTOR)
+        targetRefusal(destination.sector)?.let { return refused(it) }
+        val target = destination.sector.descriptor.id
+        val proxy = proxies.find()?.takeIf { it.isOpen } ?: return refused(TransferRefusedReason.PROXY_OFFLINE)
+        val transfer = locks.lockFor(playerId).withLock {
+            val stored = states.findById(playerId)
+            if (stored != null && stored.lastSector != source.id.value) return refused(TransferRefusedReason.PLAYER_NOT_FOUND)
+            val pending = transfers.findByPlayer(playerId)
+            if (pending != null) {
+                if (!pending.isExpiredAt(nowNanos = nanoTime(), timeout = transferTimeout)) {
+                    return refused(TransferRefusedReason.ALREADY_TRANSFERRING)
+                }
+                transfers.remove(pending)
+            }
+            states.save(state.copy(lastSector = source.id.value))
+            val reserved = Transfer(
+                playerId = playerId,
+                source = source.id,
+                target = target,
+                targetLocation = destination.location,
+                createdAtNanos = nanoTime(),
+                respawn = respawn,
+                entities = entities,
+            )
+            check(transfers.create(reserved)) { "player $playerId still has a transfer under its lock" }
+            reserved
+        }
+        // handleAsync: returnToSource blocks on MongoDB, and the proxy answer completes on the Netty I/O thread.
+        return proxy.request(ProxyMovePlayerRequest(uuid = playerId, server = target.value)).handleAsync({ response, failure ->
+            val cause = failure?.let { (it as? CompletionException)?.cause ?: it }
+            // The proxy may still move the player, so the transfer stays and lets the target take them until it expires.
+            if (cause is RequestTimeoutException || cause is ConnectionClosedException) {
+                throw TransferOutcomeUnknownException(playerId = playerId, cause = cause)
+            }
+            val refusal = if (cause != null) TransferRefusedReason.PROXY_OFFLINE else response.refusedReason
+            if (refusal == null) {
+                TransferResult.Accepted
+            } else {
+                // The target's join removes the transfer and claims the player before its login ends, so a failed login hands the player back.
+                if (!transfers.remove(transfer) && refusal == TransferRefusedReason.SECTOR_OFFLINE) returnToSource(transfer)
+                TransferResult.Refused(refusal)
+            }
+        }, executor)
+    }
+
+    private fun returnToSource(transfer: Transfer) {
+        locks.lockFor(transfer.playerId).withLock {
+            val stored = states.findById(transfer.playerId) ?: return
+            if (stored.lastSector == transfer.target.value) states.save(stored.copy(lastSector = transfer.source.value))
+        }
+    }
+
+    private fun targetRefusal(target: RegisteredSector): TransferRefusedReason? {
+        val active = target.toActiveSector() ?: return TransferRefusedReason.SECTOR_OFFLINE
+        return if (active.isFull) TransferRefusedReason.FULL else null
+    }
+
+    private fun refused(reason: TransferRefusedReason): CompletableFuture<TransferResult> =
+        CompletableFuture.completedFuture(TransferResult.Refused(reason))
+}

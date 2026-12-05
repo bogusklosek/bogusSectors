@@ -13,7 +13,7 @@ class SectorHeartbeatTask(
         client.send(
             SectorHeartbeat(
                 onlinePlayers = server.onlinePlayers.size,
-                tps = server.tps[0],
+                mspt = server.averageTickTime,
             ),
         )
     }

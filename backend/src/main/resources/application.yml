@@ -2,6 +2,10 @@ spring:
   main:
     # Netty and timer threads are daemons, so without this the JVM exits right after startup.
     keep-alive: true
+  mongodb:
+    uri: ${SECTORS_MONGODB_URI:mongodb://localhost:27017/sectors}
+    representation:
+      uuid: standard
 
 sectors:
   server:

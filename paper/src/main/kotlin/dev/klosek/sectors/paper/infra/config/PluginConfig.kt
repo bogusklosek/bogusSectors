@@ -7,6 +7,7 @@ import dev.klosek.sectors.common.sector.SectorType
 import dev.klosek.sectors.paper.domain.model.SectorRule
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 
 // paperink reads a root config through a constructor that takes nothing and its var properties, so this is not a data class.
@@ -39,6 +40,9 @@ data class ServerSettings(
     @Comment("Reconnect delay doubles after each failed attempt, up to reconnectMaxDelay.")
     var reconnectMinDelay: Duration = 100.milliseconds,
     var reconnectMaxDelay: Duration = 2.seconds,
+
+    @Comment("Every online player's state is saved once per interval, spread evenly over it in whole seconds.")
+    var autosaveInterval: Duration = 5.minutes,
 )
 
 data class TlsPathSettings(
@@ -50,7 +54,6 @@ data class TlsPathSettings(
 data class SectorSettings(
     @Comment("Must match the server name registered on the proxy.")
     var id: String = "spawn-1",
-
     var name: String = "spawn-1",
 
     @Comment("New players are directed to a SPAWN sector.")
@@ -58,10 +61,7 @@ data class SectorSettings(
 
     var world: String = "world",
 
-    @Comment("Target sector when crossing the border. Leave empty to disable transfers.")
-    var borderTarget: String = "",
-
-    var borderTriggerDistance: Double = 3.0,
+    var borderTriggerDistance: Double = 7.0,
     var spawn: SpawnSettings = SpawnSettings(),
     var maxPlayers: Int = 50,
 

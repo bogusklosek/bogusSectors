@@ -5,31 +5,135 @@ import dev.klosek.sectors.common.SectorsProtocol
 import dev.klosek.sectors.common.connection.BackendClient
 import dev.klosek.sectors.common.connection.PacketHandlers
 import dev.klosek.sectors.common.protocol.PacketTypes
+import dev.klosek.sectors.common.sector.WorldType
+import dev.klosek.sectors.paper.application.service.NeighborSectors
+import dev.klosek.sectors.paper.application.service.PlayerStateSaves
+import dev.klosek.sectors.paper.application.service.TransferringPlayers
+import dev.klosek.sectors.paper.application.usecase.CapturePlayerStateUseCase
+import dev.klosek.sectors.paper.application.usecase.SynchronizePlayerStateUseCase
+import dev.klosek.sectors.paper.application.usecase.TransferPlayerUseCase
+import dev.klosek.sectors.paper.domain.model.BorderTriggerZone
+import dev.klosek.sectors.paper.infra.backend.adapter.BackendPlayerStateAdapter
+import dev.klosek.sectors.paper.infra.backend.adapter.BackendSectorDirectoryAdapter
+import dev.klosek.sectors.paper.infra.backend.adapter.BackendTransferAdapter
+import dev.klosek.sectors.paper.infra.config.BorderWarningSettings
 import dev.klosek.sectors.paper.infra.config.PaperConfig
+import dev.klosek.sectors.paper.infra.config.SectorSettings
+import dev.klosek.sectors.paper.infra.config.autosaveSlots
 import dev.klosek.sectors.paper.infra.config.heartbeatPeriodTicks
 import dev.klosek.sectors.paper.infra.config.toBackendClientSettings
 import dev.klosek.sectors.paper.infra.config.toRegisterRequest
+import dev.klosek.sectors.paper.infra.paper.adapter.PaperPlayerStateAdapter
+import dev.klosek.sectors.paper.infra.paper.adapter.PaperTransferEntityAdapter
+import dev.klosek.sectors.paper.infra.paper.adapter.RemoteRespawnPoints
+import dev.klosek.sectors.paper.infra.paper.listener.BorderWarningListener
+import dev.klosek.sectors.paper.infra.paper.listener.PlayerMoveListener
+import dev.klosek.sectors.paper.infra.paper.listener.PlayerRespawnListener
+import dev.klosek.sectors.paper.infra.paper.listener.PlayerSessionListener
+import dev.klosek.sectors.paper.infra.paper.listener.TransferLockListener
+import dev.klosek.sectors.paper.infra.paper.listener.TransferStarter
+import dev.klosek.sectors.paper.infra.paper.scheduler.PlayerAutosaveTask
 import dev.klosek.sectors.paper.infra.paper.scheduler.SectorHeartbeatTask
+import org.bukkit.Location
+import org.bukkit.World
 import org.bukkit.plugin.java.JavaPlugin
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.TimeoutException
+
+private const val SHUTDOWN_SAVE_TIMEOUT_SECONDS = 5L
+private const val NEIGHBOR_REFRESH_TICKS = 100L
+private const val ACTION_BAR_RESEND_TICKS = 40L
+private const val STATE_SAVE_RETRY_TICKS = 100L
+private const val AUTOSAVE_SLOT_TICKS = 20L
 
 class PaperSectorsPlugin : JavaPlugin() {
 
     private var client: BackendClient? = null
+    private var sessionListener: PlayerSessionListener? = null
+    private var playerStateSaves: PlayerStateSaves? = null
 
     override fun onEnable() {
         val config = ConfigManager(dataFolder).register<PaperConfig>("config.yml")
         val world = server.getWorld(config.sector.world)
             ?: error("sector world '${config.sector.world}' is not loaded")
+        world.applySectorBorder(config.sector)
 
+        val registration = config.sector.toRegisterRequest(world.environment)
         val packets = PacketTypes(SectorsProtocol.packetTypes)
         val backendClient = BackendClient(
             settings = config.server.toBackendClientSettings(dataFolder.toPath()),
             packets = packets,
             handlers = PacketHandlers.Builder(packets).build(),
-            registration = config.sector.toRegisterRequest(world.environment),
+            registration = registration,
         )
         client = backendClient
         backendClient.start()
+
+        val spawn = config.sector.spawn
+        val sectorSpawn = Location(world, spawn.x, spawn.y, spawn.z, spawn.yaw, spawn.pitch)
+        val remoteRespawnPoints = RemoteRespawnPoints(this)
+        val playerStates = PaperPlayerStateAdapter(
+            plugin = this,
+            sectorId = config.sector.id,
+            world = world,
+            bounds = registration.bounds,
+            remoteRespawnPoints = remoteRespawnPoints,
+        )
+        val transferEntities = PaperTransferEntityAdapter(server)
+        val transferringPlayers = TransferringPlayers()
+        val stateSaves = PlayerStateSaves(BackendPlayerStateAdapter(backendClient))
+        playerStateSaves = stateSaves
+        val listener = PlayerSessionListener(
+            world = world,
+            sectorSpawn = sectorSpawn,
+            capturePlayerState = CapturePlayerStateUseCase(playerStates),
+            synchronizePlayerState = SynchronizePlayerStateUseCase(playerStates),
+            playerStateSaves = stateSaves,
+            transferringPlayers = transferringPlayers,
+            transferEntities = transferEntities,
+            client = backendClient,
+            logger = logger,
+        )
+        sessionListener = listener
+        server.pluginManager.registerEvents(listener, this)
+        val triggerZone = BorderTriggerZone(bounds = registration.bounds, distance = registration.borderTriggerDistance)
+        val borderWarnings = if (config.borderWarning.enabled) {
+            startBorderWarnings(settings = config.borderWarning, triggerZone = triggerZone, world = registration.world, client = backendClient)
+        } else {
+            null
+        }
+        val transfers = TransferStarter(
+            transferPlayer = TransferPlayerUseCase(
+                playerStates = playerStates,
+                playerStateSaves = stateSaves,
+                transfers = BackendTransferAdapter(backendClient),
+                transferEntities = transferEntities,
+                transferringPlayers = transferringPlayers,
+                serverThread = server.scheduler.getMainThreadExecutor(this),
+            ),
+            logger = logger,
+        )
+        server.pluginManager.registerEvents(
+            PlayerMoveListener(
+                world = world,
+                bounds = registration.bounds,
+                borderTriggerZone = triggerZone,
+                transfers = transfers,
+                transferringPlayers = transferringPlayers,
+                borderWarnings = borderWarnings,
+            ),
+            this,
+        )
+        server.pluginManager.registerEvents(
+            PlayerRespawnListener(
+                world = world,
+                sectorSpawn = sectorSpawn,
+                remoteRespawnPoints = remoteRespawnPoints,
+                transfers = transfers,
+            ),
+            this,
+        )
+        server.pluginManager.registerEvents(TransferLockListener(transferringPlayers), this)
 
         server.scheduler.runTaskTimer(
             this,
@@ -37,9 +141,46 @@ class PaperSectorsPlugin : JavaPlugin() {
             0L,
             config.server.heartbeatPeriodTicks(),
         )
+        server.scheduler.runTaskTimer(this, Runnable { stateSaves.retryUnanswered() }, STATE_SAVE_RETRY_TICKS, STATE_SAVE_RETRY_TICKS)
+        server.scheduler.runTaskTimer(
+            this,
+            PlayerAutosaveTask(sessionListener = listener, slots = config.server.autosaveSlots()),
+            AUTOSAVE_SLOT_TICKS,
+            AUTOSAVE_SLOT_TICKS,
+        )
+    }
+
+    private fun startBorderWarnings(
+        settings: BorderWarningSettings,
+        triggerZone: BorderTriggerZone,
+        world: WorldType,
+        client: BackendClient,
+    ): BorderWarningListener {
+        val neighborSectors = NeighborSectors(directory = BackendSectorDirectoryAdapter(client), world = world)
+        val listener = BorderWarningListener(triggerZone = triggerZone, neighborSectors = neighborSectors, settings = settings)
+        server.pluginManager.registerEvents(listener, this)
+        server.scheduler.runTaskTimer(this, Runnable { neighborSectors.refresh() }, 0L, NEIGHBOR_REFRESH_TICKS)
+        server.scheduler.runTaskTimer(this, Runnable { listener.resendActionBars() }, ACTION_BAR_RESEND_TICKS, ACTION_BAR_RESEND_TICKS)
+        return listener
     }
 
     override fun onDisable() {
+        // Paper disables plugins before it kicks players, so no PlayerQuitEvent reaches this plugin at shutdown.
+        try {
+            sessionListener?.saveAll()?.get(SHUTDOWN_SAVE_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+        } catch (exception: TimeoutException) {
+            logger.warning("Saving player states timed out during shutdown")
+        }
+        val unsaved = playerStateSaves?.unansweredCount() ?: 0
+        if (unsaved > 0) logger.severe("$unsaved player states never reached the backend and are lost")
         client?.close()
     }
+}
+
+// A world border is always square, so a rectangular sector gets one sized to its longer side.
+private fun World.applySectorBorder(sector: SectorSettings): Unit {
+    val width = sector.maxX + 1 - sector.minX
+    val depth = sector.maxZ + 1 - sector.minZ
+    worldBorder.setCenter((sector.minX + sector.maxX + 1) / 2.0, (sector.minZ + sector.maxZ + 1) / 2.0)
+    worldBorder.size = maxOf(width, depth).toDouble()
 }
