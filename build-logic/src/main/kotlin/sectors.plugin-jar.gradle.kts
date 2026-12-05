@@ -9,6 +9,7 @@ val bundledPackages = listOf(
     "org.intellij.lang.annotations",
     "org.jetbrains.annotations",
     "dev.klosek.paperink",
+    "dev.triumphteam",
 )
 
 tasks.jar {

@@ -11,6 +11,10 @@ dependencies {
         exclude(group = "org.slf4j")
         exclude(group = "org.yaml")
     }
+    // Paper ships Adventure. The excluded adventure-platform-bukkit backs only Triumph's ItemBuilder, which this plugin does not use.
+    implementation(libs.triumph.gui) {
+        exclude(group = "net.kyori")
+    }
 
     testImplementation(libs.paper.api)
     testImplementation(libs.bundles.netty)
