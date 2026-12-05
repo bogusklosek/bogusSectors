@@ -13,7 +13,7 @@ import java.util.logging.Logger
 
 private val TRANSFER_UNAVAILABLE: Component = Component.text("You cannot cross this border right now. Try again in a moment.")
 private val NEXT_SECTOR_FULL: Component = Component.text("The next sector is full. Try again in a moment.")
-private val NO_SECTOR_BEYOND: Component = Component.text("There is no sector beyond this border.")
+internal val NO_SECTOR_BEYOND: Component = Component.text("There is no sector beyond this border.")
 private val TRANSFER_FAILED: Component = Component.text("Your transfer to the next sector failed. Please rejoin.")
 
 /** Starts transfers for the listeners and tells the player why one did not happen. Server thread only. */

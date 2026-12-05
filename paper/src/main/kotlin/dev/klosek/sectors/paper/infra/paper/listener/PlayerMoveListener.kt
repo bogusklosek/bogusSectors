@@ -1,6 +1,7 @@
 package dev.klosek.sectors.paper.infra.paper.listener
 
 import dev.klosek.sectors.common.sector.SectorBounds
+import dev.klosek.sectors.paper.application.service.NeighborSectors
 import dev.klosek.sectors.paper.application.service.TransferringPlayers
 import dev.klosek.sectors.paper.domain.model.BorderTriggerZone
 import net.kyori.adventure.text.Component
@@ -8,6 +9,7 @@ import net.kyori.adventure.text.format.NamedTextColor
 import net.kyori.adventure.title.Title
 import org.bukkit.Location
 import org.bukkit.World
+import org.bukkit.entity.Entity
 import org.bukkit.entity.Player
 import org.bukkit.event.EventHandler
 import org.bukkit.event.EventPriority
@@ -31,10 +33,19 @@ class PlayerMoveListener(
     private val world: World,
     private val bounds: SectorBounds,
     private val borderTriggerZone: BorderTriggerZone,
+    private val neighborSectors: NeighborSectors,
     private val transfers: TransferStarter,
     private val transferringPlayers: TransferringPlayers,
     private val borderWarnings: BorderWarningListener?,
 ) : Listener {
+
+    // HIGH, so the MONITOR handlers never see the move. Where a sector lies beyond, the trigger band transfers the player before the edge.
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    fun onLeaveSector(event: PlayerMoveEvent): Unit {
+        if (!leavesIntoNoSector(from = event.from, to = event.to)) return
+        event.isCancelled = true
+        event.player.sendActionBar(NO_SECTOR_BEYOND)
+    }
 
     // Runs for every movement packet of every player, so a move far from the borders costs a few comparisons and allocates nothing.
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
@@ -45,6 +56,7 @@ class PlayerMoveListener(
     fun onVehicleMove(event: VehicleMoveEvent): Unit {
         val vehicle = event.vehicle
         if (vehicle.isEmpty) return
+        if (leavesIntoNoSector(from = event.from, to = event.to)) return pushBackInside(vehicle = vehicle, location = event.to)
         for (passenger in vehicle.passengers) {
             if (passenger is Player) onPlayerMove(player = passenger, from = event.from, to = event.to)
         }
@@ -58,6 +70,7 @@ class PlayerMoveListener(
         if (to.world !== world || bounds.contains(blockX = to.blockX, blockZ = to.blockZ)) return
         event.isCancelled = true
         val player = event.player
+        if (!neighborSectors.hasSectorAt(blockX = to.blockX, blockZ = to.blockZ)) return player.sendActionBar(NO_SECTOR_BEYOND)
         val cooldownLeft = transferringPlayers.transferCooldownLeft(player.uniqueId)
         if (cooldownLeft.isPositive()) return showTransferCooldown(player = player, left = cooldownLeft)
         val from = event.from.takeIf { it.world === world } ?: nearestPointInside(to)
@@ -67,8 +80,14 @@ class PlayerMoveListener(
     private fun onPlayerMove(player: Player, from: Location, to: Location): Unit {
         if (to.world !== world) return
         borderWarnings?.onMove(player = player, from = from, to = to)
-        val stepX = borderTriggerZone.stepX(from = from.x, to = to.x)
-        val stepZ = borderTriggerZone.stepZ(from = from.z, to = to.z)
+        var stepX = borderTriggerZone.stepX(from = from.x, to = to.x)
+        var stepZ = borderTriggerZone.stepZ(from = from.z, to = to.z)
+        if (stepX == 0 && stepZ == 0) return
+        // An edge with no sector beyond is a wall, so stepping toward it must not capture the player and ask the backend for nothing.
+        val blockX = to.blockX.coerceIn(minimumValue = bounds.minX, maximumValue = bounds.maxX)
+        val blockZ = to.blockZ.coerceIn(minimumValue = bounds.minZ, maximumValue = bounds.maxZ)
+        if (stepX != 0 && !neighborSectors.hasSectorAt(blockX = borderTriggerZone.beyondX(stepX), blockZ = blockZ)) stepX = 0
+        if (stepZ != 0 && !neighborSectors.hasSectorAt(blockX = blockX, blockZ = borderTriggerZone.beyondZ(stepZ))) stepZ = 0
         if (stepX == 0 && stepZ == 0) return
 
         val cooldownLeft = transferringPlayers.transferCooldownLeft(player.uniqueId)
@@ -78,6 +97,29 @@ class PlayerMoveListener(
             return
         }
         transfers.start(player = player, from = to, to = to.clone().add(stepX.toDouble(), 0.0, stepZ.toDouble()))
+    }
+
+    // Only a move from inside, so a player who is already outside (a changed config) can still walk back.
+    private fun leavesIntoNoSector(from: Location, to: Location): Boolean =
+        to.world === world &&
+            bounds.contains(blockX = from.blockX, blockZ = from.blockZ) &&
+            !bounds.contains(blockX = to.blockX, blockZ = to.blockZ) &&
+            !neighborSectors.hasSectorAt(blockX = to.blockX, blockZ = to.blockZ)
+
+    // A vehicle move cannot be cancelled, so the vehicle is pushed back over the edge it crossed.
+    private fun pushBackInside(vehicle: Entity, location: Location): Unit {
+        val pushX = when {
+            location.blockX > bounds.maxX -> -1.0
+            location.blockX < bounds.minX -> 1.0
+            else -> 0.0
+        }
+        val pushZ = when {
+            location.blockZ > bounds.maxZ -> -1.0
+            location.blockZ < bounds.minZ -> 1.0
+            else -> 0.0
+        }
+        vehicle.velocity = Vector(pushX * KNOCKBACK_SPEED, KNOCKBACK_LIFT, pushZ * KNOCKBACK_SPEED)
+        vehicle.passengers.filterIsInstance<Player>().forEach { it.sendActionBar(NO_SECTOR_BEYOND) }
     }
 
     private fun showTransferCooldown(player: Player, left: Duration): Unit {

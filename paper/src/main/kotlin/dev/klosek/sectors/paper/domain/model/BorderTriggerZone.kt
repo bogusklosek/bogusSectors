@@ -20,6 +20,12 @@ class BorderTriggerZone(private val bounds: SectorBounds, distance: Double) {
     /** 1 for a move south inside the south band, -1 for a move north inside the north band, otherwise 0. */
     fun stepZ(from: Double, to: Double): Int = step(from = from, to = to, low = north, high = south)
 
+    /** The x of the first block past the edge that a [stepX] of 1 or -1 moves toward. */
+    fun beyondX(stepX: Int): Int = if (stepX > 0) bounds.maxX + 1 else bounds.minX - 1
+
+    /** The z of the first block past the edge that a [stepZ] of 1 or -1 moves toward. */
+    fun beyondZ(stepZ: Int): Int = if (stepZ > 0) bounds.maxZ + 1 else bounds.minZ - 1
+
     /** Blocks from [x], [z] to the nearest band; zero or less inside one. */
     fun blocksToNearestBand(x: Double, z: Double): Double = minOf(minOf(east - x, x - west), minOf(south - z, z - north))
 

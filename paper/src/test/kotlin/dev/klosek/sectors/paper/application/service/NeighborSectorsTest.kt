@@ -10,7 +10,9 @@ import dev.klosek.sectors.paper.domain.repository.SectorDirectoryGateway
 import java.util.concurrent.CompletableFuture
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class NeighborSectorsTest {
     private val east = sector(name = "East", world = WorldType.OVERWORLD, minX = 76)
@@ -35,6 +37,19 @@ class NeighborSectorsTest {
         neighbors.refresh()
 
         assertEquals(expected = "East", actual = neighbors.nameAt(blockX = 100, blockZ = 0))
+    }
+
+    @Test
+    fun hasSectorAtSeesOnlySectorsOfThisWorld() {
+        directory.next = CompletableFuture.completedFuture(listOf(netherEast))
+        neighbors.refresh().join()
+        assertFalse(neighbors.hasSectorAt(blockX = 76, blockZ = 10))
+
+        directory.next = CompletableFuture.completedFuture(listOf(netherEast, east))
+        neighbors.refresh().join()
+
+        assertTrue(neighbors.hasSectorAt(blockX = 76, blockZ = 10))
+        assertFalse(neighbors.hasSectorAt(blockX = 75, blockZ = 10))
     }
 
     private class FakeDirectory : SectorDirectoryGateway {

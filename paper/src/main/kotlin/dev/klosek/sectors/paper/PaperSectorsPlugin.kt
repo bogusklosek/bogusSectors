@@ -5,7 +5,6 @@ import dev.klosek.sectors.common.SectorsProtocol
 import dev.klosek.sectors.common.connection.BackendClient
 import dev.klosek.sectors.common.connection.PacketHandlers
 import dev.klosek.sectors.common.protocol.PacketTypes
-import dev.klosek.sectors.common.sector.WorldType
 import dev.klosek.sectors.paper.application.service.NeighborSectors
 import dev.klosek.sectors.paper.application.service.PlayerStateSaves
 import dev.klosek.sectors.paper.application.service.TransferringPlayers
@@ -97,8 +96,10 @@ class PaperSectorsPlugin : JavaPlugin() {
         sessionListener = listener
         server.pluginManager.registerEvents(listener, this)
         val triggerZone = BorderTriggerZone(bounds = registration.bounds, distance = registration.borderTriggerDistance)
+        val neighborSectors = NeighborSectors(directory = BackendSectorDirectoryAdapter(backendClient), world = registration.world)
+        server.scheduler.runTaskTimer(this, Runnable { neighborSectors.refresh() }, 0L, NEIGHBOR_REFRESH_TICKS)
         val borderWarnings = if (config.borderWarning.enabled) {
-            startBorderWarnings(settings = config.borderWarning, triggerZone = triggerZone, world = registration.world, client = backendClient)
+            startBorderWarnings(settings = config.borderWarning, triggerZone = triggerZone, neighborSectors = neighborSectors)
         } else {
             null
         }
@@ -118,6 +119,7 @@ class PaperSectorsPlugin : JavaPlugin() {
                 world = world,
                 bounds = registration.bounds,
                 borderTriggerZone = triggerZone,
+                neighborSectors = neighborSectors,
                 transfers = transfers,
                 transferringPlayers = transferringPlayers,
                 borderWarnings = borderWarnings,
@@ -153,13 +155,10 @@ class PaperSectorsPlugin : JavaPlugin() {
     private fun startBorderWarnings(
         settings: BorderWarningSettings,
         triggerZone: BorderTriggerZone,
-        world: WorldType,
-        client: BackendClient,
+        neighborSectors: NeighborSectors,
     ): BorderWarningListener {
-        val neighborSectors = NeighborSectors(directory = BackendSectorDirectoryAdapter(client), world = world)
         val listener = BorderWarningListener(triggerZone = triggerZone, neighborSectors = neighborSectors, settings = settings)
         server.pluginManager.registerEvents(listener, this)
-        server.scheduler.runTaskTimer(this, Runnable { neighborSectors.refresh() }, 0L, NEIGHBOR_REFRESH_TICKS)
         server.scheduler.runTaskTimer(this, Runnable { listener.resendActionBars() }, ACTION_BAR_RESEND_TICKS, ACTION_BAR_RESEND_TICKS)
         return listener
     }

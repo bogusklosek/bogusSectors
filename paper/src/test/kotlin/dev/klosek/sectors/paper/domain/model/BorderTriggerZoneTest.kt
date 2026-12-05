@@ -50,6 +50,14 @@ class BorderTriggerZoneTest {
     }
 
     @Test
+    fun beyondPointsAtTheFirstBlockPastTheEdge() {
+        assertEquals(expected = 76, actual = zone.beyondX(1))
+        assertEquals(expected = -76, actual = zone.beyondX(-1))
+        assertEquals(expected = 76, actual = zone.beyondZ(1))
+        assertEquals(expected = -76, actual = zone.beyondZ(-1))
+    }
+
+    @Test
     fun negativeDistanceIsRejected() {
         assertFailsWith<IllegalArgumentException> {
             BorderTriggerZone(bounds = SectorBounds(minX = 0, minZ = 0, maxX = 10, maxZ = 10), distance = -1.0)

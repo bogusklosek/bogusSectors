@@ -5,7 +5,7 @@ import dev.klosek.sectors.common.sector.WorldType
 import dev.klosek.sectors.paper.domain.repository.SectorDirectoryGateway
 import java.util.concurrent.CompletableFuture
 
-/** The active sectors of this sector's world, refreshed from the backend, for naming the sector beyond a border. */
+/** The active sectors of this sector's world, refreshed from the backend, for finding the sector beyond a border. */
 class NeighborSectors(
     private val directory: SectorDirectoryGateway,
     private val world: WorldType,
@@ -20,4 +20,6 @@ class NeighborSectors(
 
     fun nameAt(blockX: Int, blockZ: Int): String? =
         sectors.firstOrNull { blockX in it.bounds.minX..it.bounds.maxX && blockZ in it.bounds.minZ..it.bounds.maxZ }?.name
+
+    fun hasSectorAt(blockX: Int, blockZ: Int): Boolean = nameAt(blockX = blockX, blockZ = blockZ) != null
 }
