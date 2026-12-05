@@ -30,6 +30,7 @@ data class PlayerState(
     val fireTicks: Int,
     val freezeTicks: Int,
     val respawnPoint: SectorRespawnPoint? = null,
+    val seenCredits: Boolean = false,
 )
 
 @Serializable
@@ -97,13 +98,14 @@ data class SectorPlayerEffect(
     val icon: Boolean,
 )
 
-/** A respawn point in the overworld coordinates every sector shares; the sector holding it is found from [x] and [z]. */
+/** A respawn point; the sector holding it is the one of [world] whose bounds contain [x] and [z]. */
 @Serializable
 data class SectorRespawnPoint(
     val x: Double,
     val y: Double,
     val z: Double,
     val yaw: Float,
+    val world: WorldType,
 )
 
 enum class SectorPlayerGameMode {

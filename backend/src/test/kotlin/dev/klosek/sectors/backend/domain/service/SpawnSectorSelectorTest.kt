@@ -1,6 +1,7 @@
 package dev.klosek.sectors.backend.domain.service
 
 import dev.klosek.sectors.backend.domain.model.RegisteredSector
+import dev.klosek.sectors.backend.domain.model.SectorId
 import dev.klosek.sectors.backend.domain.model.SectorStats
 import dev.klosek.sectors.backend.domain.model.sectorOf
 import dev.klosek.sectors.backend.domain.repository.FakeGateway
@@ -76,6 +77,15 @@ class SpawnSectorSelectorTest {
         register("spawn-calm-ticks", SectorType.SPAWN, stats(online = 10, mspt = 5.0))
 
         assertThat(selector.reserveSlot()?.descriptor?.id?.value).isEqualTo("spawn-calm-ticks")
+    }
+
+    @Test
+    fun `leastLoaded picks the least loaded open spawn without reserving a slot`() {
+        register("spawn-busy", SectorType.SPAWN, stats(online = 20))
+        register("spawn-idle", SectorType.SPAWN, stats(online = 5))
+
+        assertThat(selector.leastLoaded()?.descriptor?.id?.value).isEqualTo("spawn-idle")
+        assertThat(sectors.findById(SectorId("spawn-idle"))?.reservedSlots).isEqualTo(0)
     }
 
     private fun stats(online: Int, mspt: Double = 5.0): SectorStats = SectorStats(onlinePlayers = online, mspt = mspt)

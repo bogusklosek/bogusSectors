@@ -27,6 +27,7 @@ class PaperPlayerStateAdapter(
     private val plugin: Plugin,
     private val sectorId: String,
     private val world: World,
+    private val worldType: WorldType,
     private val bounds: SectorBounds,
     private val remoteRespawnPoints: RemoteRespawnPoints,
 ) : PlayerStateGateway {
@@ -131,6 +132,7 @@ class PaperPlayerStateAdapter(
             fireTicks = player.fireTicks,
             freezeTicks = player.freezeTicks,
             respawnPoint = captureRespawnPoint(player),
+            seenCredits = player.hasSeenWinScreen(),
         )
     }
 
@@ -177,6 +179,7 @@ class PaperPlayerStateAdapter(
 
         player.fireTicks = state.fireTicks
         player.freezeTicks = state.freezeTicks
+        player.setHasSeenWinScreen(state.seenCredits)
 
         applyMovement(player, state.movement)
         applyRespawnPoint(player = player, point = state.respawnPoint)
@@ -379,12 +382,12 @@ class PaperPlayerStateAdapter(
     private fun captureRespawnPoint(player: Player): SectorRespawnPoint? {
         val location = player.getRespawnLocation(false)?.takeIf { it.world === world }
             ?: return remoteRespawnPoints.get(player)
-        return SectorRespawnPoint(x = location.x, y = location.y, z = location.z, yaw = location.yaw)
+        return SectorRespawnPoint(x = location.x, y = location.y, z = location.z, yaw = location.yaw, world = worldType)
     }
 
     // The server drops a respawn point it cannot find in its worlds, so one on another sector is kept in remoteRespawnPoints.
     private fun applyRespawnPoint(player: Player, point: SectorRespawnPoint?) {
-        val location = point?.let { Location(world, it.x, it.y, it.z, it.yaw, 0f) }
+        val location = point?.takeIf { it.world == worldType }?.let { Location(world, it.x, it.y, it.z, it.yaw, 0f) }
         if (location != null && bounds.contains(blockX = location.blockX, blockZ = location.blockZ)) {
             player.setRespawnLocation(location, false)
             remoteRespawnPoints.set(player = player, point = null)

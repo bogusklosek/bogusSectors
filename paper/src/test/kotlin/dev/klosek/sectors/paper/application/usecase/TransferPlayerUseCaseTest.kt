@@ -4,6 +4,7 @@ import dev.klosek.sectors.common.sector.PlayerState
 import dev.klosek.sectors.common.sector.playerStateOf
 import dev.klosek.sectors.common.transfer.SectorLocation
 import dev.klosek.sectors.common.transfer.TransferCancelledReason
+import dev.klosek.sectors.common.transfer.TransferCause
 import dev.klosek.sectors.common.transfer.TransferEntities
 import dev.klosek.sectors.common.transfer.TransferRefusedReason
 import dev.klosek.sectors.common.transfer.TransferResult
@@ -166,7 +167,7 @@ class TransferPlayerUseCaseTest {
             state: PlayerState,
             from: SectorLocation,
             to: SectorLocation,
-            respawn: Boolean,
+            cause: TransferCause,
             entities: TransferEntities,
         ): CompletableFuture<TransferResult> {
             sentEntities = entities

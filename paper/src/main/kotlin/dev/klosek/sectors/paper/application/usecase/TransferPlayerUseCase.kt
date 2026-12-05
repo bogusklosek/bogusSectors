@@ -2,6 +2,7 @@ package dev.klosek.sectors.paper.application.usecase
 
 import dev.klosek.sectors.common.transfer.SectorLocation
 import dev.klosek.sectors.common.transfer.TransferCancelledReason
+import dev.klosek.sectors.common.transfer.TransferCause
 import dev.klosek.sectors.common.transfer.TransferRefusedReason
 import dev.klosek.sectors.common.transfer.TransferResult
 import dev.klosek.sectors.paper.application.service.PlayerStateSaves
@@ -28,7 +29,7 @@ class TransferPlayerUseCase(
 
     /**
      * Captures the player's state, detaches the entities that travel with them and asks the backend to move them from [from]
-     * toward [to]; [respawn] marks a dead player sent to their respawn point. Call it on the server thread; the returned future
+     * toward [to]; [cause] tells the backend how to find the target sector. Call it on the server thread; the returned future
      * completes there.
      *
      * The player counts as transferring from the capture on. A refusal or an unsent request releases them and puts the
@@ -42,7 +43,7 @@ class TransferPlayerUseCase(
         playerId: UUID,
         from: SectorLocation,
         to: SectorLocation,
-        respawn: Boolean = false,
+        cause: TransferCause = TransferCause.MOVE,
     ): CompletableFuture<TransferResult> {
         // A save still on its way could reach the backend after the transfer and overwrite the state the target loads.
         if (playerStateSaves.isPending(playerId)) {
@@ -66,7 +67,7 @@ class TransferPlayerUseCase(
             throw exception
         }
         val pending = try {
-            transfers.transfer(state = state, from = from, to = to, respawn = respawn, entities = entities)
+            transfers.transfer(state = state, from = from, to = to, cause = cause, entities = entities)
         } catch (exception: RuntimeException) {
             transferEntities.attach(playerId = playerId, entities = entities)
             transferringPlayers.release(playerId)

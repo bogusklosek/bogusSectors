@@ -1,6 +1,7 @@
 package dev.klosek.sectors.paper.infra.paper.listener
 
 import dev.klosek.sectors.common.sector.SectorBounds
+import dev.klosek.sectors.common.transfer.TransferCause
 import dev.klosek.sectors.paper.application.service.NeighborSectors
 import dev.klosek.sectors.paper.application.service.TransferringPlayers
 import dev.klosek.sectors.paper.domain.model.BorderTriggerZone
@@ -64,17 +65,21 @@ class PlayerMoveListener(
 
     // HIGHEST, so MONITOR listeners never see a teleport out of the sector. The backend follows the ray from the current position
     // to the destination, so the player arrives where they teleported to, clamped into the sector found there.
+    // An End gateway leading out of the sector goes the same way, to the sector holding its exit.
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     fun onTeleport(event: PlayerTeleportEvent): Unit {
         val to = event.to
         if (to.world !== world || bounds.contains(blockX = to.blockX, blockZ = to.blockZ)) return
         event.isCancelled = true
         val player = event.player
-        if (!neighborSectors.hasSectorAt(blockX = to.blockX, blockZ = to.blockZ)) return player.sendActionBar(NO_SECTOR_BEYOND)
+        val cause = if (event.cause == PlayerTeleportEvent.TeleportCause.END_GATEWAY) TransferCause.END_GATEWAY else TransferCause.MOVE
+        if (!neighborSectors.hasSectorAt(blockX = to.blockX, blockZ = to.blockZ)) {
+            return player.sendActionBar(if (cause == TransferCause.MOVE) NO_SECTOR_BEYOND else NO_SECTOR_THERE)
+        }
         val cooldownLeft = transferringPlayers.transferCooldownLeft(player.uniqueId)
         if (cooldownLeft.isPositive()) return showTransferCooldown(player = player, left = cooldownLeft)
         val from = event.from.takeIf { it.world === world } ?: nearestPointInside(to)
-        transfers.start(player = player, from = from, to = to)
+        transfers.start(player = player, from = from, to = to, cause = cause)
     }
 
     private fun onPlayerMove(player: Player, from: Location, to: Location): Unit {

@@ -8,10 +8,7 @@ import dev.klosek.sectors.common.types.BinaryUUID
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
-/**
- * [toLocation] is where the player is heading (the move's or teleport's destination); the backend picks the target sector from it.
- * A [respawn] transfer carries a player who just respawned to their respawn point in another sector, so the transfer cooldown does not stop it.
- */
+/** [cause] tells the backend how to find the target sector, and so which of [fromLocation], [toLocation] and the state's respawn point it uses. */
 @Serializable
 @SerialName("players.transfer.request")
 data class PlayerTransferRequest(
@@ -19,9 +16,23 @@ data class PlayerTransferRequest(
     val fromLocation: SectorLocation,
     val toLocation: SectorLocation,
     val state: PlayerState,
-    val respawn: Boolean = false,
+    val cause: TransferCause = TransferCause.MOVE,
     val entities: TransferEntities = TransferEntities(),
 ): Request<PlayerTransferResponse>
+
+/** Why a player leaves their sector, which decides how the backend finds the target sector. */
+enum class TransferCause {
+    /** Walked, rode or teleported over a border: the sector holding [PlayerTransferRequest.toLocation], along the line from [PlayerTransferRequest.fromLocation]. */
+    MOVE,
+    /** Entered a nether portal at [PlayerTransferRequest.fromLocation]: that point scaled by 8 into the other of the overworld and the nether. */
+    NETHER_PORTAL,
+    /** Entered an end portal: into the End, its main island; out of the End, like [RESPAWN]. */
+    END_PORTAL,
+    /** Entered an End gateway: the sector holding [PlayerTransferRequest.toLocation], the gateway's exit. */
+    END_GATEWAY,
+    /** Respawned away from their respawn point: the sector holding it, else a spawn sector. Skips the transfer cooldown. */
+    RESPAWN,
+}
 
 /** Entities that travel with the player, serialized by Paper: the [vehicle] they ride and the animals they lead. */
 @Serializable

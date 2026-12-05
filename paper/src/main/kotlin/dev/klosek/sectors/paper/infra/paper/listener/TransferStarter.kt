@@ -1,6 +1,7 @@
 package dev.klosek.sectors.paper.infra.paper.listener
 
 import dev.klosek.sectors.common.transfer.SectorLocation
+import dev.klosek.sectors.common.transfer.TransferCause
 import dev.klosek.sectors.common.transfer.TransferRefusedReason
 import dev.klosek.sectors.common.transfer.TransferResult
 import dev.klosek.sectors.paper.application.usecase.TransferPlayerUseCase
@@ -14,6 +15,7 @@ import java.util.logging.Logger
 private val TRANSFER_UNAVAILABLE: Component = Component.text("You cannot cross this border right now. Try again in a moment.")
 private val NEXT_SECTOR_FULL: Component = Component.text("The next sector is full. Try again in a moment.")
 internal val NO_SECTOR_BEYOND: Component = Component.text("There is no sector beyond this border.")
+internal val NO_SECTOR_THERE: Component = Component.text("There is no sector where this leads.")
 private val TRANSFER_FAILED: Component = Component.text("Your transfer to the next sector failed. Please rejoin.")
 
 /** Starts transfers for the listeners and tells the player why one did not happen. Server thread only. */
@@ -22,32 +24,32 @@ class TransferStarter(
     private val logger: Logger,
 ) {
 
-    fun start(player: Player, from: Location, to: Location, respawn: Boolean = false): Unit {
+    fun start(player: Player, from: Location, to: Location, cause: TransferCause = TransferCause.MOVE): Unit {
         // Puts the items on the cursor and in the crafting grid back into the inventory before it is captured.
         player.closeInventory()
-        transferPlayer(playerId = player.uniqueId, from = from.toSectorLocation(), to = to.toSectorLocation(), respawn = respawn)
-            .whenComplete { result, failure -> reportOutcome(player = player, result = result, failure = failure) }
+        transferPlayer(playerId = player.uniqueId, from = from.toSectorLocation(), to = to.toSectorLocation(), cause = cause)
+            .whenComplete { result, failure -> reportOutcome(player = player, result = result, failure = failure, cause = cause) }
     }
 
     // A cancelled transfer says nothing: the plugin that cancelled the capture, a combat tag for example, tells the player why.
-    private fun reportOutcome(player: Player, result: TransferResult?, failure: Throwable?): Unit {
+    private fun reportOutcome(player: Player, result: TransferResult?, failure: Throwable?, cause: TransferCause): Unit {
         if (!player.isOnline) return
-        val cause = failure?.let { (it as? CompletionException)?.cause ?: it }
+        val failureCause = failure?.let { (it as? CompletionException)?.cause ?: it }
         when {
-            cause == null -> (result as? TransferResult.Refused)?.let { refusalMessage(it.reason) }?.let { player.sendActionBar(it) }
-            cause is TransferNotSentException -> player.sendActionBar(TRANSFER_UNAVAILABLE)
+            failureCause == null -> (result as? TransferResult.Refused)?.let { refusalMessage(it.reason, cause) }?.let { player.sendActionBar(it) }
+            failureCause is TransferNotSentException -> player.sendActionBar(TRANSFER_UNAVAILABLE)
             else -> {
-                logger.warning("Transfer of ${player.uniqueId} ended with an unknown outcome: $cause")
+                logger.warning("Transfer of ${player.uniqueId} ended with an unknown outcome: $failureCause")
                 player.kick(TRANSFER_FAILED)
             }
         }
     }
 
-    private fun refusalMessage(reason: TransferRefusedReason): Component? =
+    private fun refusalMessage(reason: TransferRefusedReason, cause: TransferCause): Component? =
         when (reason) {
             TransferRefusedReason.TRANSFER_COOLDOWN, TransferRefusedReason.ALREADY_TRANSFERRING -> null
             TransferRefusedReason.FULL -> NEXT_SECTOR_FULL
-            TransferRefusedReason.UNKNOWN_SECTOR -> NO_SECTOR_BEYOND
+            TransferRefusedReason.UNKNOWN_SECTOR -> if (cause == TransferCause.MOVE) NO_SECTOR_BEYOND else NO_SECTOR_THERE
             TransferRefusedReason.SECTOR_OFFLINE,
             TransferRefusedReason.PROXY_OFFLINE,
             TransferRefusedReason.ALREADY_IN_SECTOR,

@@ -43,7 +43,7 @@ class PlayerController(
                     state = joined.state,
                     targetLocation = joined.transfer?.targetLocation,
                     transferCooldownMillis = joined.transferCooldown.toMillis(),
-                    respawn = joined.transfer?.respawn ?: false,
+                    arrival = joined.transfer?.cause,
                     entities = joined.transfer?.entities ?: TransferEntities(),
                 )
                 PlayerJoin.Refused -> PlayerJoinResponse(accepted = false)
@@ -65,7 +65,7 @@ class PlayerController(
                 fromLocation = request.fromLocation,
                 toLocation = request.toLocation,
                 state = request.state,
-                respawn = request.respawn,
+                cause = request.cause,
                 entities = request.entities,
             )
         }, persistenceExecutor)

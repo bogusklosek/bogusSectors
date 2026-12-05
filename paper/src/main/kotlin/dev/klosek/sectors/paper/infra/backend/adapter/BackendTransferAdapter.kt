@@ -5,6 +5,7 @@ import dev.klosek.sectors.common.connection.ClientState
 import dev.klosek.sectors.common.sector.PlayerState
 import dev.klosek.sectors.common.transfer.PlayerTransferRequest
 import dev.klosek.sectors.common.transfer.SectorLocation
+import dev.klosek.sectors.common.transfer.TransferCause
 import dev.klosek.sectors.common.transfer.TransferEntities
 import dev.klosek.sectors.common.transfer.TransferResult
 import dev.klosek.sectors.paper.domain.exception.TransferNotSentException
@@ -22,7 +23,7 @@ class BackendTransferAdapter(
         state: PlayerState,
         from: SectorLocation,
         to: SectorLocation,
-        respawn: Boolean,
+        cause: TransferCause,
         entities: TransferEntities,
     ): CompletableFuture<TransferResult> {
         val response = client.request(
@@ -31,7 +32,7 @@ class BackendTransferAdapter(
                 fromLocation = from,
                 toLocation = to,
                 state = state,
-                respawn = respawn,
+                cause = cause,
                 entities = entities,
             ),
         )

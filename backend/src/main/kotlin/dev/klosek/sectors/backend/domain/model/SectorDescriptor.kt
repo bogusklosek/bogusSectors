@@ -27,6 +27,7 @@ data class SectorDescriptor(
         require(bounds.maxX + 1 - bounds.minX >= 2 * arrivalInset && bounds.maxZ + 1 - bounds.minZ >= 2 * arrivalInset) {
             "sector ${id.value} is too small for its border trigger distance $borderTriggerDistance"
         }
+        require(type != SectorType.SPAWN || world == WorldType.OVERWORLD) { "sector ${id.value}: a spawn sector must be in the overworld, was in $world" }
     }
 
     /** The point nearest to [location] outside this sector's trigger zone, so arriving there does not trigger another transfer. */

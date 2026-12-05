@@ -3,12 +3,15 @@ package dev.klosek.sectors.paper.infra.paper.listener
 import dev.klosek.sectors.common.connection.BackendClient
 import dev.klosek.sectors.common.sector.PlayerJoinRequest
 import dev.klosek.sectors.common.sector.PlayerJoinResponse
+import dev.klosek.sectors.common.sector.WorldType
+import dev.klosek.sectors.common.transfer.TransferCause
 import dev.klosek.sectors.paper.application.service.PlayerStateSaves
 import dev.klosek.sectors.paper.application.service.TransferringPlayers
 import dev.klosek.sectors.paper.application.usecase.CapturePlayerStateUseCase
 import dev.klosek.sectors.paper.application.usecase.SynchronizePlayerStateUseCase
 import dev.klosek.sectors.paper.domain.exception.PlayerStateTooLargeException
 import dev.klosek.sectors.paper.domain.repository.TransferEntityGateway
+import dev.klosek.sectors.paper.infra.paper.adapter.PortalArrivals
 import io.papermc.paper.event.player.AsyncPlayerSpawnLocationEvent
 import net.kyori.adventure.text.Component
 import org.bukkit.Location
@@ -28,10 +31,14 @@ import kotlin.time.Duration.Companion.milliseconds
 
 private val STATE_LOAD_FAILED: Component = Component.text("Your player data could not be loaded. Try again in a moment.")
 private val PREVIOUS_STATE_UNSAVED: Component = Component.text("Your data from your last visit is still being saved. Try again in a moment.")
+// Standing in the portal keeps renewing it, so as in vanilla the player steps out before the portal takes them back.
+private const val ARRIVAL_PORTAL_COOLDOWN_TICKS = 20
 
 class PlayerSessionListener(
     private val world: World,
+    private val worldType: WorldType,
     private val sectorSpawn: Location,
+    private val portalArrivals: PortalArrivals,
     private val capturePlayerState: CapturePlayerStateUseCase,
     private val synchronizePlayerState: SynchronizePlayerStateUseCase,
     private val playerStateSaves: PlayerStateSaves,
@@ -67,7 +74,7 @@ class PlayerSessionListener(
             event.disallow(AsyncPlayerPreLoginEvent.Result.KICK_OTHER, Component.text("This sector cannot take you right now. Try again in a moment."))
             return
         }
-        joinResponses[event.uniqueId] = response
+        joinResponses[event.uniqueId] = withPortalArrival(response)
     }
 
     @EventHandler
@@ -99,8 +106,15 @@ class PlayerSessionListener(
         loadedPlayers.add(player.uniqueId)
         if (response == null) return
         transferringPlayers.startTransferCooldown(playerId = player.uniqueId, duration = response.transferCooldownMillis.milliseconds)
-        // A respawn transfer lands on the bed block; the server finds the free spot beside it, or there is no bed any more.
-        if (response.respawn) player.teleport(player.respawnLocation ?: sectorSpawn)
+        if (response.arrival == TransferCause.NETHER_PORTAL) player.portalCooldown = ARRIVAL_PORTAL_COOLDOWN_TICKS
+        val leftTheEnd = response.arrival == TransferCause.END_PORTAL && worldType != WorldType.THE_END
+        if (leftTheEnd && !player.hasSeenWinScreen()) {
+            // showWinScreen only sends the credits, so the server must remember they were seen.
+            player.showWinScreen()
+            player.setHasSeenWinScreen(true)
+        }
+        // Like a respawn, the way out of the End lands on the bed block; the server finds the free spot beside it, or there is no bed any more.
+        if (response.arrival == TransferCause.RESPAWN || leftTheEnd) player.teleport(player.respawnLocation ?: sectorSpawn)
         transferEntities.attach(playerId = player.uniqueId, entities = response.entities)
     }
 
@@ -124,6 +138,19 @@ class PlayerSessionListener(
         // A copy, because a plugin listening to the capture may kick the player and so change loadedPlayers.
         val due = loadedPlayers.filter { Math.floorMod(it.hashCode(), slots) == slot && !transferringPlayers.isTransferring(it) }
         due.forEach { save(playerId = it, rejectionExpected = false) }
+    }
+
+    // Runs in onPreLogin, off the server thread, where waiting for the chunks and blocks of the arrival is safe.
+    private fun withPortalArrival(response: PlayerJoinResponse): PlayerJoinResponse {
+        val arrival = response.arrival ?: return response
+        val target = response.targetLocation ?: return response
+        val landing = try {
+            portalArrivals.prepare(arrival = arrival, target = target)
+        } catch (exception: RuntimeException) {
+            logger.warning("Could not ready the $arrival arrival at $target: $exception")
+            target
+        }
+        return response.copy(targetLocation = landing)
     }
 
     private fun save(playerId: UUID, rejectionExpected: Boolean): CompletableFuture<*> {

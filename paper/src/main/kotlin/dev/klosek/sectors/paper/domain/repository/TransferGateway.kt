@@ -1,6 +1,7 @@
 package dev.klosek.sectors.paper.domain.repository
 
 import dev.klosek.sectors.common.sector.PlayerState
+import dev.klosek.sectors.common.transfer.TransferCause
 import dev.klosek.sectors.common.transfer.TransferEntities
 import dev.klosek.sectors.common.transfer.SectorLocation
 import dev.klosek.sectors.common.transfer.TransferResult
@@ -14,8 +15,8 @@ interface TransferGateway {
 
     /**
      * Asks the backend to move the owner of [state] from [from] toward [to]; [state] becomes the player's state on the target
-     * and [entities] are spawned there with them. [respawn] marks a dead player sent to their respawn point, which the backend
-     * moves even during the transfer cooldown.
+     * and [entities] are spawned there with them. [cause] tells the backend how to find the target sector, and a respawn
+     * skips the transfer cooldown.
      *
      * Fails with [TransferNotSentException] when the request never left this server. Any other failure leaves the outcome
      * unknown: the backend may still move the player.
@@ -24,7 +25,7 @@ interface TransferGateway {
         state: PlayerState,
         from: SectorLocation,
         to: SectorLocation,
-        respawn: Boolean,
+        cause: TransferCause,
         entities: TransferEntities,
     ): CompletableFuture<TransferResult>
 }

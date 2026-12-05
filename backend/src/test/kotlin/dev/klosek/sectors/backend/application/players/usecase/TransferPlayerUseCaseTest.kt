@@ -13,16 +13,21 @@ import dev.klosek.sectors.backend.domain.repository.FakeProxyRepository
 import dev.klosek.sectors.backend.domain.repository.FakeSectorRepository
 import dev.klosek.sectors.backend.domain.repository.FakeStateRepository
 import dev.klosek.sectors.backend.domain.repository.FakeTransferRepository
+import dev.klosek.sectors.backend.domain.service.PortalDestinationResolver
+import dev.klosek.sectors.backend.domain.service.SpawnSectorSelector
 import dev.klosek.sectors.backend.domain.service.TransferDestinationResolver
 import dev.klosek.sectors.common.connection.OverloadedException
 import dev.klosek.sectors.common.connection.RequestTimeoutException
 import dev.klosek.sectors.common.protocol.Request
 import dev.klosek.sectors.common.sector.SectorBounds
 import dev.klosek.sectors.common.sector.PlayerState
+import dev.klosek.sectors.common.sector.SectorRespawnPoint
+import dev.klosek.sectors.common.sector.WorldType
 import dev.klosek.sectors.common.sector.playerStateOf
 import dev.klosek.sectors.common.transfer.ProxyMovePlayerRequest
 import dev.klosek.sectors.common.transfer.ProxyMovePlayerResponse
 import dev.klosek.sectors.common.transfer.SectorLocation
+import dev.klosek.sectors.common.transfer.TransferCause
 import dev.klosek.sectors.common.transfer.TransferEntities
 import dev.klosek.sectors.common.transfer.TransferRefusedReason
 import dev.klosek.sectors.common.transfer.TransferResult
@@ -55,6 +60,7 @@ class TransferPlayerUseCaseTest {
     private val transferPlayer = TransferPlayerUseCase(
         sectors = sectors,
         destinations = TransferDestinationResolver(sectors),
+        portals = PortalDestinationResolver(sectors = sectors, spawns = SpawnSectorSelector(sectors = sectors)),
         states = states,
         transfers = transfers,
         proxies = proxies,
@@ -197,10 +203,36 @@ class TransferPlayerUseCaseTest {
     fun `a respawn transfer ignores the cooldown and keeps the entities that travel with the player`() {
         cooldowns.start(playerId)
         val entities = TransferEntities(vehicle = BinaryData(byteArrayOf(1)), leashed = listOf(BinaryData(byteArrayOf(2))))
+        val respawnPoint = SectorRespawnPoint(x = 150.0, y = 64.0, z = 50.0, yaw = 0.0f, world = WorldType.OVERWORLD)
 
-        assertThat(attempt(respawn = true, entities = entities)).isEqualTo(TransferResult.Accepted)
-        assertThat(transfers.findByPlayer(playerId)?.respawn).isTrue()
+        assertThat(attempt(cause = TransferCause.RESPAWN, state = playerStateOf(uuid = playerId).copy(respawnPoint = respawnPoint), entities = entities))
+            .isEqualTo(TransferResult.Accepted)
+        assertThat(transfers.findByPlayer(playerId)?.cause).isEqualTo(TransferCause.RESPAWN)
         assertThat(transfers.findByPlayer(playerId)?.entities).isEqualTo(entities)
+    }
+
+    @Test
+    fun `a nether portal transfer goes to the nether sector holding the point scaled by 1 over 8`() {
+        sectors.save(RegisteredSector(descriptor = sectorOf("nether").copy(world = WorldType.NETHER), gateway = FakeGateway(serial = 5), stats = idle()))
+
+        assertThat(attempt(cause = TransferCause.NETHER_PORTAL)).isEqualTo(TransferResult.Accepted)
+        assertThat(transfers.findByPlayer(playerId)?.target).isEqualTo(SectorId("nether"))
+        assertThat(transfers.findByPlayer(playerId)?.targetLocation?.x).isEqualTo(12.1875)
+        assertThat(transfers.findByPlayer(playerId)?.targetLocation?.z).isEqualTo(6.3125)
+    }
+
+    @Test
+    fun `an end gateway leading into the source sector is refused as already in sector`() {
+        assertThat(attempt(to = from.copy(x = 50.0), cause = TransferCause.END_GATEWAY))
+            .isEqualTo(TransferResult.Refused(TransferRefusedReason.ALREADY_IN_SECTOR))
+    }
+
+    @Test
+    fun `a nether portal transfer during the cooldown is refused`() {
+        cooldowns.start(playerId)
+
+        assertThat(attempt(cause = TransferCause.NETHER_PORTAL)).isEqualTo(TransferResult.Refused(TransferRefusedReason.TRANSFER_COOLDOWN))
+        assertThat(transfers.findByPlayer(playerId)).isNull()
     }
 
     private fun targetJoinsThenRefuses(reason: TransferRefusedReason): ProxyMovePlayerResponse {
@@ -215,7 +247,7 @@ class TransferPlayerUseCaseTest {
         gateway: ClientGateway = source,
         to: SectorLocation = towardsWorldB,
         state: PlayerState = playerStateOf(uuid = playerId),
-        respawn: Boolean = false,
+        cause: TransferCause = TransferCause.MOVE,
         entities: TransferEntities = TransferEntities(),
     ): TransferResult =
         transferPlayer(
@@ -224,7 +256,7 @@ class TransferPlayerUseCaseTest {
             fromLocation = from,
             toLocation = to,
             state = state,
-            respawn = respawn,
+            cause = cause,
             entities = entities,
         ).get(5, TimeUnit.SECONDS)
 }

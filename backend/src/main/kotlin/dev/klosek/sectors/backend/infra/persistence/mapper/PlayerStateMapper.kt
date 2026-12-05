@@ -22,6 +22,7 @@ import dev.klosek.sectors.common.sector.SectorPlayerItemCooldown
 import dev.klosek.sectors.common.sector.SectorPlayerMovement
 import dev.klosek.sectors.common.sector.SectorPlayerVelocity
 import dev.klosek.sectors.common.sector.SectorRespawnPoint
+import dev.klosek.sectors.common.sector.WorldType
 import dev.klosek.sectors.common.types.BinaryData
 
 fun PlayerState.toDocument(): PlayerStateDocument =
@@ -45,6 +46,7 @@ fun PlayerState.toDocument(): PlayerStateDocument =
         fireTicks = fireTicks,
         freezeTicks = freezeTicks,
         respawnPoint = respawnPoint?.toDocument(),
+        seenCredits = seenCredits,
     )
 
 fun PlayerStateDocument.toPlayerState(): PlayerState =
@@ -68,6 +70,7 @@ fun PlayerStateDocument.toPlayerState(): PlayerState =
         fireTicks = fireTicks,
         freezeTicks = freezeTicks,
         respawnPoint = respawnPoint?.toModel(),
+        seenCredits = seenCredits == true,
     )
 
 private fun SectorPlayerEffect.toDocument(): EffectDocument =
@@ -156,6 +159,9 @@ private fun SectorPlayerVelocity.toDocument(): VelocityDocument = VelocityDocume
 
 private fun VelocityDocument.toModel(): SectorPlayerVelocity = SectorPlayerVelocity(x = x, y = y, z = z)
 
-private fun SectorRespawnPoint.toDocument(): RespawnPointDocument = RespawnPointDocument(x = x, y = y, z = z, yaw = yaw)
+private fun SectorRespawnPoint.toDocument(): RespawnPointDocument =
+    RespawnPointDocument(x = x, y = y, z = z, yaw = yaw, world = world.name)
 
-private fun RespawnPointDocument.toModel(): SectorRespawnPoint = SectorRespawnPoint(x = x, y = y, z = z, yaw = yaw)
+// Null in documents saved before the nether and the End had sectors.
+private fun RespawnPointDocument.toModel(): SectorRespawnPoint =
+    SectorRespawnPoint(x = x, y = y, z = z, yaw = yaw, world = world?.let(WorldType::valueOf) ?: WorldType.OVERWORLD)

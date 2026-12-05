@@ -2,6 +2,8 @@ package dev.klosek.sectors.paper.infra.paper.listener
 
 import com.destroystokyo.paper.event.player.PlayerPostRespawnEvent
 import com.destroystokyo.paper.event.player.PlayerSetSpawnEvent
+import dev.klosek.sectors.common.sector.WorldType
+import dev.klosek.sectors.common.transfer.TransferCause
 import dev.klosek.sectors.paper.infra.paper.adapter.RemoteRespawnPoints
 import org.bukkit.Location
 import org.bukkit.World
@@ -10,9 +12,13 @@ import org.bukkit.event.EventPriority
 import org.bukkit.event.Listener
 import org.bukkit.event.player.PlayerRespawnEvent
 
-/** Respawns a player at their bed, on this sector or on the one that holds it, and at the sector spawn when they have none. */
+/**
+ * Respawns a player at their bed or anchor, on this sector or on the one that holds it. Without one they respawn at the sector
+ * spawn, or on a spawn sector when this sector is in the nether or the End.
+ */
 class PlayerRespawnListener(
     private val world: World,
+    private val worldType: WorldType,
     private val sectorSpawn: Location,
     private val remoteRespawnPoints: RemoteRespawnPoints,
     private val transfers: TransferStarter,
@@ -31,13 +37,10 @@ class PlayerRespawnListener(
     @EventHandler
     fun onPostRespawn(event: PlayerPostRespawnEvent): Unit {
         val player = event.player
-        val point = remoteRespawnPoints.get(player) ?: return
-        if (player.world !== world) return
-        transfers.start(
-            player = player,
-            from = player.location,
-            to = Location(world, point.x, point.y, point.z, point.yaw, 0f),
-            respawn = true,
-        )
+        if (player.world !== world || event.isBedSpawn || event.isAnchorSpawn) return
+        // The nether and the End have no spawn of their own, so there a player without a respawn point goes back to a spawn sector.
+        if (worldType == WorldType.OVERWORLD && remoteRespawnPoints.get(player) == null) return
+        // The backend takes the target from the respawn point in the captured state.
+        transfers.start(player = player, from = player.location, to = player.location, cause = TransferCause.RESPAWN)
     }
 }

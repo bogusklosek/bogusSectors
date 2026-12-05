@@ -32,6 +32,7 @@ import dev.klosek.sectors.common.transfer.ProxyMovePlayerRequest
 import dev.klosek.sectors.common.transfer.ProxyMovePlayerResponse
 import dev.klosek.sectors.common.transfer.SectorLocation
 import dev.klosek.sectors.common.transfer.TransferCancelledReason
+import dev.klosek.sectors.common.transfer.TransferCause
 import dev.klosek.sectors.common.transfer.TransferEntities
 import dev.klosek.sectors.common.transfer.TransferRefusedReason
 import dev.klosek.sectors.common.transfer.TransferResult
@@ -110,10 +111,10 @@ class SectorsProtocolTest {
             type.responseSerializer,
             PlayerJoinResponse(
                 accepted = true,
-                state = playerStateOf().copy(respawnPoint = SectorRespawnPoint(x = 12.0, y = 65.0, z = -4.0, yaw = 90.0f)),
+                state = playerStateOf().copy(respawnPoint = SectorRespawnPoint(x = 12.0, y = 65.0, z = -4.0, yaw = 90.0f, world = WorldType.OVERWORLD)),
                 targetLocation = SectorLocation(x = 1.5, y = 70.0, z = -3.5, yaw = 180.0f, pitch = 0.0f),
                 transferCooldownMillis = 15_000,
-                respawn = true,
+                arrival = TransferCause.RESPAWN,
                 entities = TransferEntities(
                     vehicle = BinaryData(byteArrayOf(10, 0, 1)),
                     leashed = listOf(BinaryData(byteArrayOf(10, 0, 2)), BinaryData(byteArrayOf(10, 0, 3))),
@@ -150,7 +151,7 @@ class SectorsProtocolTest {
                 fromLocation = SectorLocation(x = 100.5, y = 64.0, z = -20.25, yaw = 90.0f, pitch = 10.0f),
                 toLocation = SectorLocation(x = 101.0, y = 64.5, z = -20.0, yaw = 85.0f, pitch = 5.0f),
                 state = playerStateOf(),
-                respawn = true,
+                cause = TransferCause.RESPAWN,
                 entities = TransferEntities(leashed = listOf(BinaryData(byteArrayOf(10, 0, 4)))),
             ),
         )

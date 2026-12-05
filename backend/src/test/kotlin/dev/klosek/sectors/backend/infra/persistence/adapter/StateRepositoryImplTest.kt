@@ -3,6 +3,7 @@ package dev.klosek.sectors.backend.infra.persistence.adapter
 import dev.klosek.sectors.backend.domain.repository.StateRepository
 import dev.klosek.sectors.backend.infra.persistence.repository.StateMongoRepository
 import dev.klosek.sectors.common.sector.SectorRespawnPoint
+import dev.klosek.sectors.common.sector.WorldType
 import dev.klosek.sectors.common.sector.playerStateOf
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
@@ -33,7 +34,10 @@ class StateRepositoryImplTest {
 
     @Test
     fun `a saved state is found again unchanged`() {
-        val state = playerStateOf(uuid = UUID.randomUUID()).copy(respawnPoint = SectorRespawnPoint(x = 10.0, y = 64.0, z = -5.0, yaw = 90.0f))
+        val state = playerStateOf(uuid = UUID.randomUUID()).copy(
+            respawnPoint = SectorRespawnPoint(x = 10.0, y = 64.0, z = -5.0, yaw = 90.0f, world = WorldType.NETHER),
+            seenCredits = true,
+        )
         states.save(state)
 
         assertThat(states.findById(state.uuid)).isEqualTo(state)

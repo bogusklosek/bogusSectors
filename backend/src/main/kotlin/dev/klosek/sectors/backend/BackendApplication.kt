@@ -16,6 +16,7 @@ import dev.klosek.sectors.backend.domain.repository.ProxyRepository
 import dev.klosek.sectors.backend.domain.repository.SectorRepository
 import dev.klosek.sectors.backend.domain.repository.StateRepository
 import dev.klosek.sectors.backend.domain.repository.TransferRepository
+import dev.klosek.sectors.backend.domain.service.PortalDestinationResolver
 import dev.klosek.sectors.backend.domain.service.SpawnSectorSelector
 import dev.klosek.sectors.backend.domain.service.TransferDestinationResolver
 import dev.klosek.sectors.backend.infra.config.PacketServerProperties
@@ -79,6 +80,10 @@ class BackendApplication {
     fun transferDestinationResolver(sectors: SectorRepository): TransferDestinationResolver = TransferDestinationResolver(sectors)
 
     @Bean
+    fun portalDestinationResolver(sectors: SectorRepository, spawnSelector: SpawnSectorSelector): PortalDestinationResolver =
+        PortalDestinationResolver(sectors = sectors, spawns = spawnSelector)
+
+    @Bean
     fun routePlayerUseCase(
         sectors: SectorRepository,
         states: StateRepository,
@@ -123,6 +128,7 @@ class BackendApplication {
     fun transferPlayerUseCase(
         sectors: SectorRepository,
         destinations: TransferDestinationResolver,
+        portals: PortalDestinationResolver,
         states: StateRepository,
         transfers: TransferRepository,
         proxies: ProxyRepository,
@@ -134,6 +140,7 @@ class BackendApplication {
         TransferPlayerUseCase(
             sectors = sectors,
             destinations = destinations,
+            portals = portals,
             states = states,
             transfers = transfers,
             proxies = proxies,

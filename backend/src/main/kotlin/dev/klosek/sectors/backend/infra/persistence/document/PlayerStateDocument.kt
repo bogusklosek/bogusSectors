@@ -26,6 +26,7 @@ class PlayerStateDocument(
     val fireTicks: Int,
     val freezeTicks: Int,
     val respawnPoint: RespawnPointDocument?,
+    val seenCredits: Boolean?,
 )
 
 data class EffectDocument(
@@ -67,4 +68,4 @@ data class MovementDocument(
 
 data class VelocityDocument(val x: Double, val y: Double, val z: Double)
 
-data class RespawnPointDocument(val x: Double, val y: Double, val z: Double, val yaw: Float)
+data class RespawnPointDocument(val x: Double, val y: Double, val z: Double, val yaw: Float, val world: String?)

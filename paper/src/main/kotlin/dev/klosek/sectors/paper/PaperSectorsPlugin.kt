@@ -24,11 +24,13 @@ import dev.klosek.sectors.paper.infra.config.toBackendClientSettings
 import dev.klosek.sectors.paper.infra.config.toRegisterRequest
 import dev.klosek.sectors.paper.infra.paper.adapter.PaperPlayerStateAdapter
 import dev.klosek.sectors.paper.infra.paper.adapter.PaperTransferEntityAdapter
+import dev.klosek.sectors.paper.infra.paper.adapter.PortalArrivals
 import dev.klosek.sectors.paper.infra.paper.adapter.RemoteRespawnPoints
 import dev.klosek.sectors.paper.infra.paper.listener.BorderWarningListener
 import dev.klosek.sectors.paper.infra.paper.listener.PlayerMoveListener
 import dev.klosek.sectors.paper.infra.paper.listener.PlayerRespawnListener
 import dev.klosek.sectors.paper.infra.paper.listener.PlayerSessionListener
+import dev.klosek.sectors.paper.infra.paper.listener.PortalListener
 import dev.klosek.sectors.paper.infra.paper.listener.TransferLockListener
 import dev.klosek.sectors.paper.infra.paper.listener.TransferStarter
 import dev.klosek.sectors.paper.infra.paper.scheduler.PlayerAutosaveTask
@@ -75,6 +77,7 @@ class PaperSectorsPlugin : JavaPlugin() {
             plugin = this,
             sectorId = config.sector.id,
             world = world,
+            worldType = registration.world,
             bounds = registration.bounds,
             remoteRespawnPoints = remoteRespawnPoints,
         )
@@ -82,9 +85,18 @@ class PaperSectorsPlugin : JavaPlugin() {
         val transferringPlayers = TransferringPlayers()
         val stateSaves = PlayerStateSaves(BackendPlayerStateAdapter(backendClient))
         playerStateSaves = stateSaves
+        val portalArrivals = PortalArrivals(
+            world = world,
+            worldType = registration.world,
+            bounds = registration.bounds,
+            borderTriggerDistance = registration.borderTriggerDistance,
+            serverThread = server.scheduler.getMainThreadExecutor(this),
+        )
         val listener = PlayerSessionListener(
             world = world,
+            worldType = registration.world,
             sectorSpawn = sectorSpawn,
+            portalArrivals = portalArrivals,
             capturePlayerState = CapturePlayerStateUseCase(playerStates),
             synchronizePlayerState = SynchronizePlayerStateUseCase(playerStates),
             playerStateSaves = stateSaves,
@@ -129,9 +141,18 @@ class PaperSectorsPlugin : JavaPlugin() {
         server.pluginManager.registerEvents(
             PlayerRespawnListener(
                 world = world,
+                worldType = registration.world,
                 sectorSpawn = sectorSpawn,
                 remoteRespawnPoints = remoteRespawnPoints,
                 transfers = transfers,
+            ),
+            this,
+        )
+        server.pluginManager.registerEvents(
+            PortalListener(
+                world = world,
+                transfers = transfers,
+                transferringPlayers = transferringPlayers,
             ),
             this,
         )

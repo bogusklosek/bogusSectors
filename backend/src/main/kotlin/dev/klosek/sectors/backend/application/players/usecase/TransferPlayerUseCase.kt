@@ -4,18 +4,22 @@ import dev.klosek.sectors.backend.application.players.service.PlayerLocks
 import dev.klosek.sectors.backend.application.players.service.TransferCooldowns
 import dev.klosek.sectors.backend.domain.exception.TransferOutcomeUnknownException
 import dev.klosek.sectors.backend.domain.model.RegisteredSector
+import dev.klosek.sectors.backend.domain.model.SectorDescriptor
 import dev.klosek.sectors.backend.domain.model.Transfer
+import dev.klosek.sectors.backend.domain.model.TransferDestination
 import dev.klosek.sectors.backend.domain.repository.ClientGateway
 import dev.klosek.sectors.backend.domain.repository.ProxyRepository
 import dev.klosek.sectors.backend.domain.repository.SectorRepository
 import dev.klosek.sectors.backend.domain.repository.StateRepository
 import dev.klosek.sectors.backend.domain.repository.TransferRepository
+import dev.klosek.sectors.backend.domain.service.PortalDestinationResolver
 import dev.klosek.sectors.backend.domain.service.TransferDestinationResolver
 import dev.klosek.sectors.common.connection.ConnectionClosedException
 import dev.klosek.sectors.common.connection.RequestTimeoutException
 import dev.klosek.sectors.common.sector.PlayerState
 import dev.klosek.sectors.common.transfer.ProxyMovePlayerRequest
 import dev.klosek.sectors.common.transfer.SectorLocation
+import dev.klosek.sectors.common.transfer.TransferCause
 import dev.klosek.sectors.common.transfer.TransferEntities
 import dev.klosek.sectors.common.transfer.TransferRefusedReason
 import dev.klosek.sectors.common.transfer.TransferResult
@@ -29,6 +33,7 @@ import kotlin.concurrent.withLock
 class TransferPlayerUseCase(
     private val sectors: SectorRepository,
     private val destinations: TransferDestinationResolver,
+    private val portals: PortalDestinationResolver,
     private val states: StateRepository,
     private val transfers: TransferRepository,
     private val proxies: ProxyRepository,
@@ -44,15 +49,16 @@ class TransferPlayerUseCase(
         fromLocation: SectorLocation,
         toLocation: SectorLocation,
         state: PlayerState,
-        respawn: Boolean,
+        cause: TransferCause,
         entities: TransferEntities,
     ): CompletableFuture<TransferResult> {
         require(state.uuid == playerId) { "state belongs to ${state.uuid}, not to $playerId" }
         val source = sectors.findByGateway(gateway)?.descriptor ?: return refused(TransferRefusedReason.PLAYER_NOT_FOUND)
         // A respawn transfer carries a dead player to their bed, which the cooldown must not keep from them.
-        if (!respawn && !cooldowns.remaining(playerId).isZero) return refused(TransferRefusedReason.TRANSFER_COOLDOWN)
-        val destination = destinations.resolve(source = source, from = fromLocation, to = toLocation)
+        if (cause != TransferCause.RESPAWN && !cooldowns.remaining(playerId).isZero) return refused(TransferRefusedReason.TRANSFER_COOLDOWN)
+        val destination = destinationFor(source = source, from = fromLocation, to = toLocation, state = state, cause = cause)
             ?: return refused(TransferRefusedReason.UNKNOWN_SECTOR)
+        if (destination.sector.descriptor.id == source.id) return refused(TransferRefusedReason.ALREADY_IN_SECTOR)
         targetRefusal(destination.sector)?.let { return refused(it) }
         val target = destination.sector.descriptor.id
         val proxy = proxies.find()?.takeIf { it.isOpen } ?: return refused(TransferRefusedReason.PROXY_OFFLINE)
@@ -73,7 +79,7 @@ class TransferPlayerUseCase(
                 target = target,
                 targetLocation = destination.location,
                 createdAtNanos = nanoTime(),
-                respawn = respawn,
+                cause = cause,
                 entities = entities,
             )
             check(transfers.create(reserved)) { "player $playerId still has a transfer under its lock" }
@@ -103,6 +109,21 @@ class TransferPlayerUseCase(
             if (stored.lastSector == transfer.target.value) states.save(stored.copy(lastSector = transfer.source.value))
         }
     }
+
+    private fun destinationFor(
+        source: SectorDescriptor,
+        from: SectorLocation,
+        to: SectorLocation,
+        state: PlayerState,
+        cause: TransferCause,
+    ): TransferDestination? =
+        when (cause) {
+            TransferCause.MOVE -> destinations.resolve(source = source, from = from, to = to)
+            TransferCause.NETHER_PORTAL -> portals.netherPortal(source = source, from = from)
+            TransferCause.END_PORTAL -> portals.endPortal(source = source, respawnPoint = state.respawnPoint)
+            TransferCause.END_GATEWAY -> portals.endGateway(source = source, exit = to)
+            TransferCause.RESPAWN -> portals.respawn(source = source, respawnPoint = state.respawnPoint)
+        }
 
     private fun targetRefusal(target: RegisteredSector): TransferRefusedReason? {
         val active = target.toActiveSector() ?: return TransferRefusedReason.SECTOR_OFFLINE
