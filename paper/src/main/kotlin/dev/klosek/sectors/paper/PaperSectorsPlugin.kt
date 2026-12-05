@@ -7,11 +7,13 @@ import dev.klosek.sectors.common.connection.PacketHandlers
 import dev.klosek.sectors.common.protocol.PacketTypes
 import dev.klosek.sectors.paper.application.service.NeighborSectors
 import dev.klosek.sectors.paper.application.service.PlayerStateSaves
+import dev.klosek.sectors.paper.application.service.SectorAnomalyDetector
 import dev.klosek.sectors.paper.application.service.TransferringPlayers
 import dev.klosek.sectors.paper.application.usecase.CapturePlayerStateUseCase
 import dev.klosek.sectors.paper.application.usecase.SynchronizePlayerStateUseCase
 import dev.klosek.sectors.paper.application.usecase.TransferPlayerUseCase
 import dev.klosek.sectors.paper.domain.model.BorderTriggerZone
+import dev.klosek.sectors.paper.domain.repository.SectorDirectoryGateway
 import dev.klosek.sectors.paper.infra.backend.adapter.BackendPlayerStateAdapter
 import dev.klosek.sectors.paper.infra.backend.adapter.BackendSectorDirectoryAdapter
 import dev.klosek.sectors.paper.infra.backend.adapter.BackendTransferAdapter
@@ -19,13 +21,18 @@ import dev.klosek.sectors.paper.infra.config.BorderWarningSettings
 import dev.klosek.sectors.paper.infra.config.PaperConfig
 import dev.klosek.sectors.paper.infra.config.SectorSettings
 import dev.klosek.sectors.paper.infra.config.autosaveSlots
+import dev.klosek.sectors.paper.infra.config.checkPeriodTicks
 import dev.klosek.sectors.paper.infra.config.heartbeatPeriodTicks
 import dev.klosek.sectors.paper.infra.config.toBackendClientSettings
+import dev.klosek.sectors.paper.infra.config.toComponent
 import dev.klosek.sectors.paper.infra.config.toRegisterRequest
 import dev.klosek.sectors.paper.infra.paper.adapter.PaperPlayerStateAdapter
 import dev.klosek.sectors.paper.infra.paper.adapter.PaperTransferEntityAdapter
 import dev.klosek.sectors.paper.infra.paper.adapter.PortalArrivals
 import dev.klosek.sectors.paper.infra.paper.adapter.RemoteRespawnPoints
+import dev.klosek.sectors.paper.infra.paper.command.CommandRegistrar
+import dev.klosek.sectors.paper.infra.paper.command.SectorStatsCommand
+import dev.klosek.sectors.paper.infra.paper.gui.SectorStatsGui
 import dev.klosek.sectors.paper.infra.paper.listener.BorderWarningListener
 import dev.klosek.sectors.paper.infra.paper.listener.PlayerMoveListener
 import dev.klosek.sectors.paper.infra.paper.listener.PlayerRespawnListener
@@ -34,6 +41,7 @@ import dev.klosek.sectors.paper.infra.paper.listener.PortalListener
 import dev.klosek.sectors.paper.infra.paper.listener.TransferLockListener
 import dev.klosek.sectors.paper.infra.paper.listener.TransferStarter
 import dev.klosek.sectors.paper.infra.paper.scheduler.PlayerAutosaveTask
+import dev.klosek.sectors.paper.infra.paper.scheduler.SectorAlertTask
 import dev.klosek.sectors.paper.infra.paper.scheduler.SectorHeartbeatTask
 import org.bukkit.Location
 import org.bukkit.World
@@ -108,7 +116,8 @@ class PaperSectorsPlugin : JavaPlugin() {
         sessionListener = listener
         server.pluginManager.registerEvents(listener, this)
         val triggerZone = BorderTriggerZone(bounds = registration.bounds, distance = registration.borderTriggerDistance)
-        val neighborSectors = NeighborSectors(directory = BackendSectorDirectoryAdapter(backendClient), world = registration.world)
+        val sectorDirectory = BackendSectorDirectoryAdapter(backendClient)
+        val neighborSectors = NeighborSectors(directory = sectorDirectory, world = registration.world)
         server.scheduler.runTaskTimer(this, Runnable { neighborSectors.refresh() }, 0L, NEIGHBOR_REFRESH_TICKS)
         val borderWarnings = if (config.borderWarning.enabled) {
             startBorderWarnings(settings = config.borderWarning, triggerZone = triggerZone, neighborSectors = neighborSectors)
@@ -171,6 +180,37 @@ class PaperSectorsPlugin : JavaPlugin() {
             AUTOSAVE_SLOT_TICKS,
             AUTOSAVE_SLOT_TICKS,
         )
+        registerCommands(config = config, sectorDirectory = sectorDirectory)
+        if (config.sectorAlerts.enabled) startSectorAlerts(config = config, sectorDirectory = sectorDirectory)
+    }
+
+    private fun registerCommands(config: PaperConfig, sectorDirectory: SectorDirectoryGateway): Unit {
+        val commands = CommandRegistrar(
+            commandMap = server.commandMap,
+            namespace = name.lowercase(),
+            noPermissionMessage = config.messages.noPermission.toComponent(),
+        )
+        commands.register(
+            SectorStatsCommand(
+                directory = sectorDirectory,
+                statsGui = SectorStatsGui(settings = config.statsGui, messages = config.messages),
+                messages = config.messages,
+                serverThread = server.scheduler.getMainThreadExecutor(this),
+            ),
+        )
+    }
+
+    private fun startSectorAlerts(config: PaperConfig, sectorDirectory: SectorDirectoryGateway): Unit {
+        val settings = config.sectorAlerts
+        val task = SectorAlertTask(
+            directory = sectorDirectory,
+            detector = SectorAnomalyDetector(settings.msptThreshold),
+            settings = settings,
+            messages = config.messages,
+            server = server,
+            serverThread = server.scheduler.getMainThreadExecutor(this),
+        )
+        server.scheduler.runTaskTimer(this, task, settings.checkPeriodTicks(), settings.checkPeriodTicks())
     }
 
     private fun startBorderWarnings(

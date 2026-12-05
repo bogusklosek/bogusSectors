@@ -3,7 +3,9 @@ package dev.klosek.sectors.paper.infra.config
 import dev.klosek.paperink.core.annotation.Comment
 import dev.klosek.paperink.core.annotation.Range
 import dev.klosek.paperink.core.config.InkConfig
+import dev.klosek.sectors.common.sector.SectorStatus
 import dev.klosek.sectors.common.sector.SectorType
+import dev.klosek.sectors.common.sector.WorldType
 import dev.klosek.sectors.paper.domain.model.SectorRule
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
@@ -16,6 +18,10 @@ class PaperConfig : InkConfig() {
     var sector: SectorSettings = SectorSettings()
     var welcome: WelcomeSettings = WelcomeSettings()
     var borderWarning: BorderWarningSettings = BorderWarningSettings()
+    @Comment("Every message and item text below is MiniMessage.")
+    var messages: MessageSettings = MessageSettings()
+    var statsGui: StatsGuiSettings = StatsGuiSettings()
+    var sectorAlerts: SectorAlertSettings = SectorAlertSettings()
 }
 
 data class ServerSettings(
@@ -107,3 +113,86 @@ data class BorderWarningSettings(
 )
 
 enum class BorderWarningType { BOSSBAR, ACTIONBAR }
+
+data class MessageSettings(
+    var noPermission: String = "<#F4A6A6>Nie masz uprawnień do tej komendy.",
+    var playersOnly: String = "<#F4A6A6>Tej komendy może użyć tylko gracz.",
+    var sectorsUnavailable: String = "<#F4A6A6>Nie udało się pobrać listy sektorów. Spróbuj za chwilę.",
+
+    @Comment("Shown as {status}, {type} and {world} in the stats GUI and the sector alerts.")
+    var statuses: Map<SectorStatus, String> = mapOf(
+        SectorStatus.ONLINE to "<#A8E6A1>Online",
+        SectorStatus.FULL to "<#F4A6A6>Pełny",
+        SectorStatus.STARTING to "<#FAEDCB>Uruchamianie",
+        SectorStatus.OFFLINE to "<#B8B8C6>Offline",
+    ),
+    var sectorTypes: Map<SectorType, String> = mapOf(
+        SectorType.SPAWN to "Spawn",
+        SectorType.WORLD to "Świat",
+    ),
+    var worlds: Map<WorldType, String> = mapOf(
+        WorldType.OVERWORLD to "Overworld",
+        WorldType.NETHER to "Nether",
+        WorldType.THE_END to "End",
+    ),
+)
+
+data class StatsGuiSettings(
+    var title: String = "<#FAEDCB>Statystyki sektorów",
+
+    @Comment("Sectors fill every row but the last, which holds the page buttons and the summary.")
+    @Range(min = 2L, max = 6L)
+    var rows: Int = 6,
+
+    @Comment("A sector's item shows its load: healthy below warningMspt, critical from criticalMspt up. One tick is 50 ms.")
+    var warningMspt: Double = 30.0,
+    var criticalMspt: Double = 45.0,
+    var healthyMaterial: String = "LIME_CONCRETE",
+    var warningMaterial: String = "YELLOW_CONCRETE",
+    var criticalMaterial: String = "RED_CONCRETE",
+
+    @Comment("Placeholders: {name}, {id}, {type}, {world}, {status}, {players}, {max_players}, {mspt}, {load} (percent of the tick).")
+    var sectorName: String = "<#FAEDCB>{name}",
+    var sectorLore: List<String> = listOf(
+        "<#B8B8C6>ID: <white>{id}",
+        "<#B8B8C6>Typ: <white>{type} <#B8B8C6>· <white>{world}",
+        "<#B8B8C6>Status: {status}",
+        "",
+        "<#B8B8C6>Gracze: <white>{players}<#B8B8C6>/<white>{max_players}",
+        "<#B8B8C6>MSPT: <white>{mspt} ms <#B8B8C6>({load}%)",
+    ),
+
+    @Comment("Placeholders: {sectors}, {players}, {max_players}, {mspt} (average).")
+    var summary: ItemSettings = ItemSettings(
+        material = "NETHER_STAR",
+        name = "<#FAEDCB>Wszystkie sektory",
+        lore = listOf(
+            "<#B8B8C6>Sektory: <white>{sectors}",
+            "<#B8B8C6>Gracze: <white>{players}<#B8B8C6>/<white>{max_players}",
+            "<#B8B8C6>Średnie MSPT: <white>{mspt} ms",
+        ),
+    ),
+    var previousPage: ItemSettings = ItemSettings(material = "ARROW", name = "<#FAEDCB>« Poprzednia strona"),
+    var nextPage: ItemSettings = ItemSettings(material = "ARROW", name = "<#FAEDCB>Następna strona »"),
+
+    @Comment("Fills the free slots of the last row.")
+    var filler: String = "GRAY_STAINED_GLASS_PANE",
+)
+
+data class ItemSettings(
+    var material: String = "STONE",
+    var name: String = "",
+    var lore: List<String> = listOf(),
+)
+
+data class SectorAlertSettings(
+    @Comment("Tells players with the sectors.alerts permission when a sector lags, fills up or goes offline.")
+    var enabled: Boolean = true,
+    var checkInterval: Duration = 10.seconds,
+    var msptThreshold: Double = 45.0,
+
+    @Comment("Placeholders: those of statsGui.sectorName. An offline sector shows its last known stats.")
+    var highMspt: String = "<#F4A6A6>⚠ <#FAEDCB>Sektor <#F7D9C4>{name} <#FAEDCB>ma wysokie MSPT: <#F4A6A6>{mspt} ms <#B8B8C6>({load}%)",
+    var full: String = "<#F4A6A6>⚠ <#FAEDCB>Sektor <#F7D9C4>{name} <#FAEDCB>jest pełny: <#F4A6A6>{players}/{max_players}",
+    var offline: String = "<#F4A6A6>⚠ <#FAEDCB>Sektor <#F7D9C4>{name} <#FAEDCB>przestał odpowiadać.",
+)

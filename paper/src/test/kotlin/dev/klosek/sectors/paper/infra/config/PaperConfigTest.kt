@@ -22,6 +22,9 @@ class PaperConfigTest {
         assertEquals(expected = defaults.sector, actual = loaded.sector)
         assertEquals(expected = defaults.welcome, actual = loaded.welcome)
         assertEquals(expected = defaults.borderWarning, actual = loaded.borderWarning)
+        assertEquals(expected = defaults.messages, actual = loaded.messages)
+        assertEquals(expected = defaults.statsGui, actual = loaded.statsGui)
+        assertEquals(expected = defaults.sectorAlerts, actual = loaded.sectorAlerts)
     }
 
     @Test
