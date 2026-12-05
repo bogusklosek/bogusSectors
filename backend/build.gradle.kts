@@ -15,7 +15,6 @@ dependencies {
     runtimeOnly(variantOf(libs.netty.transport.native.io.uring) { classifier("linux-aarch_64") })
     runtimeOnly(variantOf(libs.netty.tcnative.boringssl.static) { classifier("linux-x86_64") })
     runtimeOnly(variantOf(libs.netty.tcnative.boringssl.static) { classifier("linux-aarch_64") })
-    implementation(libs.fastutil)
 
     testImplementation(libs.spring.boot.starter.test)
     testImplementation(libs.spring.boot.starter.data.mongodb.test)

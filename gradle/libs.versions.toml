@@ -4,7 +4,6 @@ kotlin = "2.4.21"
 kotlinx-serialization = "1.11.0"
 # Compile floor for common: the oldest Netty among the servers that load common (Paper ships 4.2.7).
 netty = "4.2.7.Final"
-fastutil = "8.5.18"
 junit = "6.1.3"
 spring-boot = "4.2.0"
 paper = "26.3.build.273-stable"
@@ -36,7 +35,6 @@ netty-transport-native-epoll = { module = "io.netty:netty-transport-native-epoll
 netty-transport-native-io-uring = { module = "io.netty:netty-transport-native-io_uring", version.ref = "netty" }
 netty-pkitesting = { module = "io.netty:netty-pkitesting", version.ref = "netty" }
 netty-tcnative-boringssl-static = { module = "io.netty:netty-tcnative-boringssl-static", version.ref = "netty-tcnative" }
-fastutil = { module = "it.unimi.dsi:fastutil", version.ref = "fastutil" }
 
 junit-bom = { module = "org.junit:junit-bom", version.ref = "junit" }
 junit-jupiter-api = { module = "org.junit.jupiter:junit-jupiter-api" }

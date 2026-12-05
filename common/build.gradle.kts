@@ -14,13 +14,11 @@ dependencies {
 
     // Provided at runtime by whoever loads common (Paper/Velocity server, backend), so never packaged with it.
     compileOnly(libs.bundles.netty)
-    compileOnly(libs.fastutil)
 
     testImplementation(libs.bundles.netty)
     testImplementation(variantOf(libs.netty.transport.native.epoll) { classifier("linux-x86_64") })
     testImplementation(variantOf(libs.netty.transport.native.io.uring) { classifier("linux-x86_64") })
     testImplementation(libs.netty.pkitesting)
-    testImplementation(libs.fastutil)
     testImplementation(platform(libs.junit.bom))
     testImplementation(libs.kotlin.test.junit5)
     testRuntimeOnly(libs.junit.platform.launcher)
