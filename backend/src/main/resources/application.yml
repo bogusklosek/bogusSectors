@@ -9,8 +9,8 @@ spring:
 
 sectors:
   server:
-    bind-address: 0.0.0.0
-    port: 25600
+    bind-address: ${SECTORS_BIND_ADDRESS:0.0.0.0}
+    port: ${SECTORS_SERVER_PORT:25600}
     # The PEM files are never committed: the deployment supplies their paths through these variables.
     tls:
       certificate-chain: ${SECTORS_TLS_CERTIFICATE_CHAIN}
