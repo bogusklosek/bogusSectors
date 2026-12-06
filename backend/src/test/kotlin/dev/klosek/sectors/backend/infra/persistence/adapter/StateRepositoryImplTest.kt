@@ -1,6 +1,7 @@
 package dev.klosek.sectors.backend.infra.persistence.adapter
 
 import dev.klosek.sectors.backend.domain.repository.StateRepository
+import dev.klosek.sectors.backend.infra.persistence.document.PlayerStateDocument
 import dev.klosek.sectors.backend.infra.persistence.repository.StateMongoRepository
 import dev.klosek.sectors.common.sector.SectorRespawnPoint
 import dev.klosek.sectors.common.sector.WorldType
@@ -13,6 +14,10 @@ import org.springframework.boot.data.mongodb.test.autoconfigure.DataMongoTest
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection
 import org.springframework.context.annotation.Configuration
 import org.springframework.context.annotation.Import
+import org.springframework.data.mongodb.core.MongoTemplate
+import org.springframework.data.mongodb.core.query.Criteria
+import org.springframework.data.mongodb.core.query.Query
+import org.springframework.data.mongodb.core.query.Update
 import org.springframework.test.context.ContextConfiguration
 import org.testcontainers.junit.jupiter.Container
 import org.testcontainers.junit.jupiter.Testcontainers
@@ -31,6 +36,9 @@ class StateRepositoryImplTest {
 
     @Autowired
     private lateinit var states: StateRepository
+
+    @Autowired
+    private lateinit var mongo: MongoTemplate
 
     @Test
     fun `a saved state is found again unchanged`() {
@@ -56,6 +64,17 @@ class StateRepositoryImplTest {
     @Test
     fun `an unknown player has no state`() {
         assertThat(states.findById(UUID.randomUUID())).isNull()
+    }
+
+    @Test
+    fun `a document stored with the removed client version still loads`() {
+        val state = playerStateOf(uuid = UUID.randomUUID())
+        states.save(state)
+        val query = Query(Criteria.where("_id").`is`(state.uuid))
+        val oldField = Update().set("clientVersion", "1.21.4")
+        assertThat(mongo.updateFirst(query, oldField, PlayerStateDocument::class.java).modifiedCount).isEqualTo(1L)
+
+        assertThat(states.findById(state.uuid)).isEqualTo(state)
     }
 
     companion object {

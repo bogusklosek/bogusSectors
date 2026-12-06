@@ -10,7 +10,6 @@ class PlayerStateDocument(
     @Id val id: UUID,
     val lastSector: String,
     val name: String,
-    val clientVersion: String,
     val inventoryData: ByteArray,
     val enderChestData: ByteArray,
     val heldSlot: Int,

@@ -51,7 +51,6 @@ class PaperPlayerStateAdapter(
             uuid = player.uniqueId,
             lastSector = sectorId,
             name = player.name,
-            clientVersion = player.protocolVersion.toString(),
 
             inventoryData = BinaryData(
                 ItemStack.serializeItemsAsBytes(

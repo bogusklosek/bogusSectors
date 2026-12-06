@@ -10,7 +10,6 @@ data class PlayerState(
     val lastSector: String,
 
     val name: String,
-    val clientVersion: String,
 
     val inventoryData: BinaryData,
     val enderChestData: BinaryData,

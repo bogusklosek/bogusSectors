@@ -8,7 +8,6 @@ fun playerStateOf(uuid: UUID = UUID(0L, 1L), lastSector: String = "spawn"): Play
         uuid = uuid,
         lastSector = lastSector,
         name = "Steve",
-        clientVersion = "1.21.4",
         inventoryData = BinaryData(byteArrayOf(10, 0, 0, 1, 2, 3)),
         enderChestData = BinaryData(byteArrayOf(10, 0, 0, 4, 5)),
         heldSlot = 4,
