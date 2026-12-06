@@ -29,6 +29,7 @@ import dev.klosek.sectors.paper.infra.config.heartbeatPeriodTicks
 import dev.klosek.sectors.paper.infra.config.toBackendClientSettings
 import dev.klosek.sectors.paper.infra.config.toComponent
 import dev.klosek.sectors.paper.infra.config.toRegisterRequest
+import dev.klosek.sectors.paper.infra.integration.SectorPlaceholderExpansion
 import dev.klosek.sectors.paper.infra.paper.adapter.PaperPlayerStateAdapter
 import dev.klosek.sectors.paper.infra.paper.api.ChannelReceivers
 import dev.klosek.sectors.paper.infra.paper.api.PaperArrivals
@@ -216,6 +217,9 @@ class PaperSectorsPlugin : JavaPlugin() {
             ServicePriority.Normal,
         )
         if (config.sectorAlerts.enabled) startSectorAlerts(config = config, sectorDirectory = sectorDirectory)
+        if (server.pluginManager.isPluginEnabled("PlaceholderAPI")) {
+            SectorPlaceholderExpansion(sectorName = registration.name, pluginVersion = pluginMeta.version).register()
+        }
     }
 
     private fun registerCommands(config: PaperConfig, sectorDirectory: SectorDirectoryGateway): Unit {
