@@ -23,6 +23,7 @@ import java.util.concurrent.RejectedExecutionException
 import java.util.concurrent.ScheduledFuture
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicLong
 import kotlin.time.Duration
 
 private val log: System.Logger = System.getLogger(ConnectionHandler::class.java.name)
@@ -45,6 +46,8 @@ internal class ConnectionHandler(
     @Volatile
     private var aborted = false
     private val outbound = OutboundQueue()
+    // Bytes of REQUEST and MESSAGE payloads held by handler tasks: the handler threads release them, the event loop admits them.
+    private val inboundBytes = AtomicLong()
     private val maxBacklogBytes: Long =
         maxOf(a = 2L * settings.maxFrameBytes, b = settings.maxFrameBytes.toLong() + HIGH_WATERMARK_BYTES)
     private val requestTimeoutTicks = ticksIn(settings.requestTimeout)
@@ -60,6 +63,7 @@ internal class ConnectionHandler(
     private val drainTask = Runnable { drain() }
     private val closeTask = Runnable { ctx.close() }
     private val tickTask = Runnable { onTick() }
+    private val updateAutoReadTask = Runnable { updateAutoRead() }
 
     private val pending = IntObjectHashMap<OutboundFrame.Request<*>>()
     private var lastRequestId = 0
@@ -118,8 +122,49 @@ internal class ConnectionHandler(
     }
 
     override fun channelWritabilityChanged(ctx: ChannelHandlerContext) {
-        if (settings.side == ConnectionSide.SERVER) ctx.channel().config().isAutoRead = ctx.channel().isWritable
+        if (settings.side == ConnectionSide.SERVER) updateAutoRead()
         ctx.fireChannelWritabilityChanged()
+    }
+
+    // Event loop only: one place sets autoRead, so the budget and the server's writability never overwrite each other.
+    private fun updateAutoRead() {
+        val budgetFree = inboundBytes.get() < maxBacklogBytes
+        ctx.channel().config().isAutoRead =
+            if (settings.side == ConnectionSide.SERVER) ctx.channel().isWritable && budgetFree else budgetFree
+    }
+
+    private fun admitInbound(bytes: Int) {
+        if (inboundBytes.addAndGet(bytes.toLong()) >= maxBacklogBytes) updateAutoRead()
+    }
+
+    // Any thread: the release that frees the budget wakes reading on the event loop.
+    private fun releaseInbound(bytes: Int) {
+        val remaining = inboundBytes.addAndGet(-bytes.toLong())
+        if (remaining < maxBacklogBytes && remaining + bytes >= maxBacklogBytes) {
+            try {
+                ctx.executor().execute(updateAutoReadTask)
+            } catch (rejected: RejectedExecutionException) {
+                // A loop that rejects tasks is shutting down and closes its channels itself.
+            }
+        }
+    }
+
+    // The bytes are released when the task returns, not when its future completes, so a slow future cannot stall reading.
+    private fun executeHoldingInbound(bytes: Int, task: () -> Unit): Boolean {
+        admitInbound(bytes)
+        return try {
+            handlerExecutor.execute {
+                try {
+                    task()
+                } finally {
+                    releaseInbound(bytes)
+                }
+            }
+            true
+        } catch (rejected: RejectedExecutionException) {
+            releaseInbound(bytes)
+            false
+        }
     }
 
     override fun exceptionCaught(ctx: ChannelHandlerContext, cause: Throwable) {
@@ -377,7 +422,8 @@ internal class ConnectionHandler(
     }
 
     private fun checkLiveness() {
-        if (inboundSeen) {
+        // Reading is paused while the handlers hold the budget, so the silence is ours, not the peer's.
+        if (inboundSeen || inboundBytes.get() >= maxBacklogBytes) {
             lastInboundTick = tick
             inboundSeen = false
         } else if (tick - lastInboundTick > readIdleTicks) {
@@ -453,11 +499,10 @@ internal class ConnectionHandler(
 
     private fun serveRequest(binding: RequestBinding<*, *>, requestId: Int, payload: ByteArray, closesOnError: Boolean) {
         val target = connection
-        try {
-            handlerExecutor.execute {
-                serve(binding = binding, requestId = requestId, payload = payload, target = target, closesOnError = closesOnError)
-            }
-        } catch (rejected: RejectedExecutionException) {
+        val accepted = executeHoldingInbound(payload.size) {
+            serve(binding = binding, requestId = requestId, payload = payload, target = target, closesOnError = closesOnError)
+        }
+        if (!accepted) {
             enqueue(errorFrame(requestId = requestId, code = ErrorCode.OVERLOADED, message = "handler executor is saturated", closesConnection = closesOnError))
         }
     }
@@ -556,15 +601,14 @@ internal class ConnectionHandler(
 
     private fun deliverMessage(binding: MessageBinding<*>, payload: ByteArray) {
         val target = connection
-        try {
-            handlerExecutor.execute {
-                try {
-                    binding.deliver(payload, target)
-                } catch (failure: Exception) {
-                    log.log(Level.WARNING, "message handler failed for ${peer()}", failure)
-                }
+        val accepted = executeHoldingInbound(payload.size) {
+            try {
+                binding.deliver(payload, target)
+            } catch (failure: Exception) {
+                log.log(Level.WARNING, "message handler failed for ${peer()}", failure)
             }
-        } catch (rejected: RejectedExecutionException) {
+        }
+        if (!accepted) {
             if (!dropping) {
                 dropping = true
                 log.log(Level.WARNING, "dropping messages from ${peer()}: handler executor is saturated")

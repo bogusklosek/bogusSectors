@@ -6,6 +6,7 @@ import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Path
 import java.util.concurrent.BlockingQueue
 import java.util.concurrent.CompletableFuture
+import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
@@ -21,6 +22,8 @@ private const val FLOOD_REQUESTS = 1_000
 private const val ECHO_REQUESTS = 32
 private const val ECHO_TEXT_BYTES = 1024
 private const val NOTICE_TEXT_BYTES = 4 * 1024
+private const val INBOUND_REQUESTS = 40
+private const val INBOUND_TEXT_BYTES = 16 * 1024
 private val FILL_TIMEOUT: Duration = 10.seconds
 private val LONG_IDLE: Duration = 30.seconds
 
@@ -90,6 +93,40 @@ class PacketServerBackpressureTest {
         for (answer in answers) assertEquals(expected = payload, actual = answer.value().text)
         awaitAtLeast(notices, accepted)
         assertEquals(expected = accepted, actual = notices.get())
+    }
+
+    @Test
+    fun everyRequestIsAnsweredOnceTheBlockedHandlersFinish(@TempDir directory: Path) {
+        val certificates = TestCertificates.generate(directory)
+        val latch = CountDownLatch(1)
+        val server = startServer(
+            certificates,
+            echo = RequestHandler<EchoRequest, EchoResponse> { _, _ ->
+                latch.await()
+                CompletableFuture.completedFuture(EchoResponse(text = "answer"))
+            },
+        )
+        val client = connect(certificates, server.port, requestTimeout = LONG_IDLE, readIdleTimeout = LONG_IDLE).registered()
+        val payload = "x".repeat(INBOUND_TEXT_BYTES)
+        val answers = ConcurrentLinkedQueue<CompletableFuture<EchoResponse>>()
+        val sender = Thread {
+            repeat(INBOUND_REQUESTS) {
+                var answer = client.connection.request(EchoRequest(text = payload))
+                while (answer.isDone && failureOf(answer) is OverloadedException) {
+                    Thread.sleep(1)
+                    answer = client.connection.request(EchoRequest(text = payload))
+                }
+                answers += answer
+            }
+        }
+        sender.isDaemon = true
+        sender.start()
+
+        Thread.sleep(500)
+        latch.countDown()
+        sender.join(FILL_TIMEOUT.inWholeMilliseconds)
+        assertEquals(expected = INBOUND_REQUESTS, actual = answers.size)
+        for (answer in answers) assertEquals(expected = "answer", actual = answer.value().text)
     }
 
     // Paced, so the server's loop drains each message before the next one: the refusal is the watermark, not the queue.
