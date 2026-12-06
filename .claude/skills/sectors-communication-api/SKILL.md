@@ -49,7 +49,7 @@ class SectorController(private val recordSectorHeartbeat: RecordSectorHeartbeatU
 - Keep it clean architecture: the controller maps packets to domain models and calls a use case. The connection goes in as `ConnectionGateway(connection)`; the domain and application layers never see `Connection`.
 
 ## Backend: send to a client
-Use cases talk to clients through `ClientGateway` (`domain/repository`). Get it with `SectorRepository.findById(id)?.gateway` or `ProxyRepository.find()`, then call `gateway.request(...)` or `gateway.send(...)`. The client must have a handler for the packet, or the peer answers UNKNOWN_TYPE.
+Use cases talk to clients through `ClientGateway` (`domain/repository`). Get it with `SectorRepository.findById(id)?.gateway` or `ProxyRepository.find()`, then call `gateway.request(...)` or `gateway.send(...)`. The client must have a handler for the packet, or a request gets UNKNOWN_TYPE and a message is dropped.
 
 ## Client (Paper / Velocity)
 Wire it the way `PaperSectorsPlugin` and `VelocitySectorsPlugin` do:
@@ -63,7 +63,7 @@ val handlers = PacketHandlers.Builder(packets)
 val client = BackendClient(settings = ..., packets = packets, handlers = handlers, registration = ...)
 client.start()
 ```
-- `client.request(packet)` returns a `CompletableFuture`. It fails at once with `ConnectionClosedException` while the client is not REGISTERED; nothing is queued during a reconnect.
+- `client.request(packet)` returns a `CompletableFuture`. It fails at once with `RequestNotSentException` while the client is not REGISTERED; nothing is queued during a reconnect.
 - `client.send(message)` returns false when the message was dropped (not registered, or over the 256 KiB watermark). True means queued, not delivered. Use it for periodic state such as `SectorHeartbeat`, and use `request` when you need a confirmation.
 - Close the client on shutdown with `client.close()`: in `onDisable` on Paper, and through `EventTask.resumeWhenComplete(client.close())` on Velocity.
 - Reconnects are automatic, with backoff. The client stops for good (`ClientState.CLOSED`) after VERSION_MISMATCH, a refused registration, or GOAWAY(REPLACED), which means another client registered the same sector id or proxy slot.
@@ -76,17 +76,18 @@ client.start()
 ## Errors
 | Failure | Meaning |
 | --- | --- |
+| `RequestNotSentException` | The request never left this side, so the peer never saw it: the client was not registered, the connection was not open, or the request was queued and the connection closed before it was written. |
+| `ConnectionClosedException` | The connection closed after the request was written, so the peer may have run it: the outcome is unknown. |
 | `RequestTimeoutException` | No response within `requestTimeout` (checked in 100 ms steps). |
-| `ConnectionClosedException` | The client was not registered, or the connection dropped before the response arrived. |
-| `OverloadedException` | The local outbound buffer is over 256 KiB; back off. |
-| `RemoteException(code)` | The peer answered with HANDLER_FAILED, UNKNOWN_TYPE (version skew), MALFORMED_PAYLOAD, VERSION_MISMATCH or OVERLOADED. |
-| `IllegalArgumentException` | The type is not in the catalog, or the payload is over `maxFrameBytes` (8 MiB by default; Paper's `MAX_FRAME_BYTES` must match, because a whole `PlayerState` travels in one frame). This is a bug. |
+| `OverloadedException` | The connection's write buffer or outbound queue is over 256 KiB; back off. |
+| `RemoteException(code)` | The peer answered with an error: `HANDLER_FAILED` (the handler failed, or its response is over the frame limit), `UNKNOWN_TYPE` (no handler for the type, or version skew), `MALFORMED_PAYLOAD` (the payload did not decode), `VERSION_MISMATCH` (registration with another protocol version) or `OVERLOADED` (the peer's handler queue is full). |
+| `IllegalArgumentException` | The type is not in the catalog, or the payload does not fit the frame limit `MAX_FRAME_BYTES` (8 MiB, in `common/.../protocol/ProtocolVersion.kt` next to `PROTOCOL_VERSION`). `request` returns it as a failed future, `send` throws it. This is a bug. |
 
 `PacketException`s are stackless, so log the message and the code. After another stage, the failure arrives wrapped in `CompletionException`; unwrap `.cause`.
 
 ## TLS and config
 - Backend: `sectors.server.*` (`PacketServerProperties`). The TLS paths come from the `SECTORS_TLS_*` env vars in `application.yml`.
-- Plugins: `[server.tls]` in `config.yml` (Paper) or `config.toml` (Velocity). Paths are relative to the plugin folder.
+- Plugins: `server.tls` in `config.yml` (Paper and Velocity). Paths are relative to the plugin folder.
 - Files are PEM: the key is unencrypted PKCS#8, and the trusted certificates are the CA bundle. Never commit or log key material.
 - Tests: `TestCertificates.generate(tempDir)` (common testFixtures) gives `server` and `client` TlsSettings signed by a CA generated at runtime.
 
