@@ -98,6 +98,25 @@ class RoutePlayerUseCaseTest {
         assertThat(route(playerId)).isEqualTo(SectorId("world-a"))
     }
 
+    @Test
+    fun `a pending transfer to a sector that is down is ignored and the player returns to their world sector`() {
+        register("world-a", SectorType.WORLD, stats(online = 0))
+        register("world-b", SectorType.WORLD, stats = null)
+        states.save(playerStateOf(uuid = playerId, lastSector = "world-a"))
+        transfers.create(Transfer(playerId = playerId, source = SectorId("world-a"), target = SectorId("world-b"), targetLocation = location, createdAtNanos = 0L))
+
+        assertThat(route(playerId)).isEqualTo(SectorId("world-a"))
+    }
+
+    @Test
+    fun `a world sector that is down is not routed to and the player goes to the best spawn`() {
+        register("world-a", SectorType.WORLD, stats = null)
+        register("spawn-a", SectorType.SPAWN, stats(online = 0))
+        states.save(playerStateOf(uuid = playerId, lastSector = "world-a"))
+
+        assertThat(route(playerId)).isEqualTo(SectorId("spawn-a"))
+    }
+
     private fun stats(online: Int): SectorStats = SectorStats(onlinePlayers = online, mspt = 5.0)
 
     private fun register(id: String, type: SectorType, stats: SectorStats?) {
