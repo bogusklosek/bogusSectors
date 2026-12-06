@@ -2,6 +2,7 @@ package dev.klosek.sectors.backend.application.players.usecase
 
 import dev.klosek.sectors.backend.application.players.service.PlayerLocks
 import dev.klosek.sectors.backend.application.players.service.TransferCooldowns
+import dev.klosek.sectors.backend.domain.exception.StateStorageException
 import dev.klosek.sectors.backend.domain.exception.TransferOutcomeUnknownException
 import dev.klosek.sectors.backend.domain.model.RegisteredSector
 import dev.klosek.sectors.backend.domain.model.SectorDescriptor
@@ -31,6 +32,7 @@ import java.util.concurrent.CompletableFuture
 import java.util.concurrent.CompletionException
 import java.util.concurrent.Executor
 import kotlin.concurrent.withLock
+import org.slf4j.LoggerFactory
 
 class TransferPlayerUseCase(
     private val sectors: SectorRepository,
@@ -45,6 +47,8 @@ class TransferPlayerUseCase(
     private val executor: Executor,
     private val nanoTime: () -> Long = System::nanoTime,
 ) {
+    private val log = LoggerFactory.getLogger(TransferPlayerUseCase::class.java)
+
     operator fun invoke(
         gateway: ClientGateway,
         playerId: UUID,
@@ -66,29 +70,34 @@ class TransferPlayerUseCase(
         targetRefusal(destination.sector)?.let { return refused(it) }
         val target = destination.sector.descriptor.id
         val proxy = proxies.find()?.takeIf { it.isOpen } ?: return refused(TransferRefusedReason.PROXY_OFFLINE)
-        val transfer = locks.lockFor(playerId).withLock {
-            val stored = states.findById(playerId)
-            if (stored != null && stored.lastSector != source.id.value) return refused(TransferRefusedReason.PLAYER_NOT_FOUND)
-            val pending = transfers.findByPlayer(playerId)
-            if (pending != null) {
-                if (!pending.refused && !pending.isExpiredAt(nowNanos = nanoTime(), timeout = transferTimeout)) {
-                    return refused(TransferRefusedReason.ALREADY_TRANSFERRING)
+        val transfer = try {
+            locks.lockFor(playerId).withLock {
+                val stored = states.findById(playerId)
+                if (stored != null && stored.lastSector != source.id.value) return refused(TransferRefusedReason.PLAYER_NOT_FOUND)
+                val pending = transfers.findByPlayer(playerId)
+                if (pending != null) {
+                    if (!pending.refused && !pending.isExpiredAt(nowNanos = nanoTime(), timeout = transferTimeout)) {
+                        return refused(TransferRefusedReason.ALREADY_TRANSFERRING)
+                    }
+                    transfers.remove(pending)
                 }
-                transfers.remove(pending)
+                states.save(state.copy(lastSector = source.id.value))
+                val reserved = Transfer(
+                    playerId = playerId,
+                    source = source.id,
+                    target = target,
+                    targetLocation = destination.location,
+                    createdAtNanos = nanoTime(),
+                    cause = cause,
+                    entities = entities,
+                    arrivalAction = arrivalAction,
+                )
+                check(transfers.create(reserved)) { "player $playerId still has a transfer under its lock" }
+                reserved
             }
-            states.save(state.copy(lastSector = source.id.value))
-            val reserved = Transfer(
-                playerId = playerId,
-                source = source.id,
-                target = target,
-                targetLocation = destination.location,
-                createdAtNanos = nanoTime(),
-                cause = cause,
-                entities = entities,
-                arrivalAction = arrivalAction,
-            )
-            check(transfers.create(reserved)) { "player $playerId still has a transfer under its lock" }
-            reserved
+        } catch (failure: StateStorageException) {
+            log.warn("transfer of {} refused, the player store failed", playerId, failure)
+            return refused(TransferRefusedReason.STORAGE_UNAVAILABLE)
         }
         // handleAsync: settleRefusal blocks on MongoDB, and the proxy answer completes on the Netty I/O thread.
         return proxy.request(ProxyMovePlayerRequest(uuid = playerId, sector = target.value)).handleAsync({ response, failure ->

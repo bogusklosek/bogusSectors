@@ -87,6 +87,7 @@ class TransferStarter(
             TransferRefusedReason.ALREADY_IN_SECTOR,
             TransferRefusedReason.PLAYER_NOT_FOUND,
             TransferRefusedReason.PLAYER_OFFLINE,
+            TransferRefusedReason.STORAGE_UNAVAILABLE,
             -> TRANSFER_UNAVAILABLE
         }
 }

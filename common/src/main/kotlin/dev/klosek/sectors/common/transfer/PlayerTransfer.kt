@@ -79,4 +79,5 @@ enum class TransferRefusedReason {
     PLAYER_NOT_FOUND,
     PLAYER_OFFLINE,
     PROXY_OFFLINE,
+    STORAGE_UNAVAILABLE,
 }

@@ -1,5 +1,6 @@
 package dev.klosek.sectors.backend.infra.persistence.adapter
 
+import dev.klosek.sectors.backend.domain.exception.StateStorageException
 import dev.klosek.sectors.backend.domain.repository.StateRepository
 import dev.klosek.sectors.backend.infra.persistence.document.PlayerStateDocument
 import dev.klosek.sectors.backend.infra.persistence.repository.StateMongoRepository
@@ -7,6 +8,7 @@ import dev.klosek.sectors.common.sector.SectorRespawnPoint
 import dev.klosek.sectors.common.sector.WorldType
 import dev.klosek.sectors.common.sector.playerStateOf
 import org.assertj.core.api.Assertions.assertThat
+import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.autoconfigure.AutoConfigurationPackage
@@ -14,6 +16,7 @@ import org.springframework.boot.data.mongodb.test.autoconfigure.DataMongoTest
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection
 import org.springframework.context.annotation.Configuration
 import org.springframework.context.annotation.Import
+import org.springframework.dao.DataAccessResourceFailureException
 import org.springframework.data.mongodb.core.MongoTemplate
 import org.springframework.data.mongodb.core.query.Criteria
 import org.springframework.data.mongodb.core.query.Query
@@ -22,6 +25,7 @@ import org.springframework.test.context.ContextConfiguration
 import org.testcontainers.junit.jupiter.Container
 import org.testcontainers.junit.jupiter.Testcontainers
 import org.testcontainers.mongodb.MongoDBContainer
+import java.lang.reflect.Proxy
 import java.util.UUID
 
 // Not BackendApplication: its beans need PacketServerProperties, which a Mongo slice does not load.
@@ -75,6 +79,20 @@ class StateRepositoryImplTest {
         assertThat(mongo.updateFirst(query, oldField, PlayerStateDocument::class.java).modifiedCount).isEqualTo(1L)
 
         assertThat(states.findById(state.uuid)).isEqualTo(state)
+    }
+
+    @Test
+    fun `a failing store is reported as a storage failure`() {
+        val down = Proxy.newProxyInstance(javaClass.classLoader, arrayOf(StateMongoRepository::class.java)) { _, _, _ ->
+            throw DataAccessResourceFailureException("mongo is down")
+        } as StateMongoRepository
+        val repository = StateRepositoryImpl(down)
+
+        assertThatThrownBy { repository.findById(UUID.randomUUID()) }
+            .isInstanceOf(StateStorageException::class.java)
+            .hasCauseInstanceOf(DataAccessResourceFailureException::class.java)
+        assertThatThrownBy { repository.save(playerStateOf(uuid = UUID.randomUUID())) }
+            .isInstanceOf(StateStorageException::class.java)
     }
 
     companion object {

@@ -2,6 +2,7 @@ package dev.klosek.sectors.backend.application.players.usecase
 
 import dev.klosek.sectors.backend.application.players.service.PlayerLocks
 import dev.klosek.sectors.backend.application.players.service.TransferCooldowns
+import dev.klosek.sectors.backend.domain.exception.StateStorageException
 import dev.klosek.sectors.backend.domain.exception.TransferOutcomeUnknownException
 import dev.klosek.sectors.backend.domain.model.RegisteredSector
 import dev.klosek.sectors.backend.domain.model.SectorId
@@ -116,6 +117,15 @@ class TransferPlayerUseCaseTest {
         proxy.close()
 
         assertThat(attempt()).isEqualTo(TransferResult.Refused(TransferRefusedReason.PROXY_OFFLINE))
+    }
+
+    @Test
+    fun `a player store failure refuses the transfer as storage unavailable before the proxy is asked`() {
+        states.failure = StateStorageException(RuntimeException("mongo is down"))
+
+        assertThat(attempt()).isEqualTo(TransferResult.Refused(TransferRefusedReason.STORAGE_UNAVAILABLE))
+        assertThat(forwarded).isEmpty()
+        assertThat(transfers.findByPlayer(playerId)).isNull()
     }
 
     @Test

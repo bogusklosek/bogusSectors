@@ -187,6 +187,7 @@ private fun TransferResult.toTeleportResult(): TeleportResult =
             TransferRefusedReason.PLAYER_NOT_FOUND,
             TransferRefusedReason.PLAYER_OFFLINE,
             TransferRefusedReason.PROXY_OFFLINE,
+            TransferRefusedReason.STORAGE_UNAVAILABLE,
             -> TeleportResult.UNAVAILABLE
         }
     }
