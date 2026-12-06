@@ -37,6 +37,17 @@ data class SectorBounds(
     val maxZ: Int
 ) {
     fun contains(blockX: Int, blockZ: Int): Boolean = blockX in minX..maxX && blockZ in minZ..maxZ
+
+    /** Whether both sides leave room for arrivals beyond the trigger zone of [borderTriggerDistance] on each side. */
+    fun fitsArrivalInsets(borderTriggerDistance: Double): Boolean {
+        val arrivalInset = borderTriggerDistance + ARRIVAL_MARGIN
+        return maxX + 1 - minX >= 2 * arrivalInset && maxZ + 1 - minZ >= 2 * arrivalInset
+    }
+
+    companion object {
+        // Arrivals land this far past the trigger zone, so the player's first step back does not send them straight back.
+        const val ARRIVAL_MARGIN = 1.0
+    }
 }
 
 @Serializable

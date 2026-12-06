@@ -76,9 +76,9 @@ class PaperSectorsPlugin : JavaPlugin() {
         val config = ConfigManager(dataFolder).register<PaperConfig>("config.yml")
         val world = server.getWorld(config.sector.world)
             ?: error("sector world '${config.sector.world}' is not loaded")
+        val registration = config.sector.toRegisterRequest(world.environment)
         world.applySectorBorder(config.sector)
 
-        val registration = config.sector.toRegisterRequest(world.environment)
         val packets = PacketTypes(SectorsProtocol.packetTypes)
         val channelReceivers = ChannelReceivers(serverThread = server.scheduler.getMainThreadExecutor(this), logger = logger)
         val backendClient = BackendClient(

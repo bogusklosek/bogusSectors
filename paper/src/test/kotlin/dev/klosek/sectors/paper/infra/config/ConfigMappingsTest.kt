@@ -65,7 +65,7 @@ class ConfigMappingsTest {
 
     @Test
     fun worldEnvironmentsMapToWorldTypes() {
-        val sector = SectorSettings()
+        val sector = SectorSettings(type = SectorType.WORLD)
 
         assertEquals(expected = WorldType.OVERWORLD, actual = sector.toRegisterRequest(World.Environment.NORMAL).world)
         assertEquals(expected = WorldType.NETHER, actual = sector.toRegisterRequest(World.Environment.NETHER).world)
@@ -79,6 +79,31 @@ class ConfigMappingsTest {
         }
 
         assertEquals(expected = "world nether_world has an unsupported environment CUSTOM", actual = error.message)
+    }
+
+    @Test
+    fun spawnSectorOutsideTheOverworldFailsNamingTheKeys() {
+        val error = assertFailsWith<IllegalArgumentException> {
+            SectorSettings(type = SectorType.SPAWN, world = "nether_world").toRegisterRequest(World.Environment.NETHER)
+        }
+
+        assertEquals(
+            expected = "sector.type is SPAWN, so sector.world must be an overworld, but 'nether_world' is NETHER",
+            actual = error.message,
+        )
+    }
+
+    @Test
+    fun sectorAreaTooSmallForItsTriggerDistanceFailsNamingTheKeys() {
+        val error = assertFailsWith<IllegalArgumentException> {
+            SectorSettings(minX = 0, maxX = 14, minZ = 0, maxZ = 15, borderTriggerDistance = 7.0)
+                .toRegisterRequest(World.Environment.NORMAL)
+        }
+
+        assertEquals(
+            expected = "sector area is too small for sector.borderTriggerDistance 7.0: sector.minX to sector.maxX and sector.minZ to sector.maxZ must each span at least 2 * (borderTriggerDistance + 1.0) blocks",
+            actual = error.message,
+        )
     }
 
     @Test

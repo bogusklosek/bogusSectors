@@ -5,6 +5,7 @@ import dev.klosek.sectors.common.connection.TlsSettings
 import dev.klosek.sectors.common.connection.TransportType
 import dev.klosek.sectors.common.registration.SectorRegisterRequest
 import dev.klosek.sectors.common.sector.SectorBounds
+import dev.klosek.sectors.common.sector.SectorType
 import dev.klosek.sectors.common.sector.SpawnPoint
 import dev.klosek.sectors.common.sector.WorldType
 import io.netty.handler.ssl.SslProvider
@@ -48,18 +49,26 @@ fun SectorAlertSettings.checkPeriodTicks(): Long = checkInterval.inWholeTicks()
 /** The autosave saves one slot per second, so the players are spread over this many slots. */
 fun ServerSettings.autosaveSlots(): Int = autosaveInterval.inWholeSeconds.coerceIn(minimumValue = 1L, maximumValue = Int.MAX_VALUE.toLong()).toInt()
 
-fun SectorSettings.toRegisterRequest(environment: World.Environment): SectorRegisterRequest =
-    SectorRegisterRequest(
+fun SectorSettings.toRegisterRequest(environment: World.Environment): SectorRegisterRequest {
+    val worldType = worldTypeOf(environment)
+    val bounds = SectorBounds(
+        minX = minX,
+        minZ = minZ,
+        maxX = maxX,
+        maxZ = maxZ,
+    )
+    require(type != SectorType.SPAWN || worldType == WorldType.OVERWORLD) {
+        "sector.type is SPAWN, so sector.world must be an overworld, but '$world' is $worldType"
+    }
+    require(bounds.fitsArrivalInsets(borderTriggerDistance)) {
+        "sector area is too small for sector.borderTriggerDistance $borderTriggerDistance: sector.minX to sector.maxX and sector.minZ to sector.maxZ must each span at least 2 * (borderTriggerDistance + ${SectorBounds.ARRIVAL_MARGIN}) blocks"
+    }
+    return SectorRegisterRequest(
         id = id,
         name = name,
         type = type,
-        world = worldTypeOf(environment),
-        bounds = SectorBounds(
-            minX = minX,
-            minZ = minZ,
-            maxX = maxX,
-            maxZ = maxZ,
-        ),
+        world = worldType,
+        bounds = bounds,
         borderTriggerDistance = borderTriggerDistance,
         spawnPoint = SpawnPoint(
             x = spawn.x.roundToInt(),
@@ -70,6 +79,7 @@ fun SectorSettings.toRegisterRequest(environment: World.Environment): SectorRegi
         ),
         maxPlayers = maxPlayers,
     )
+}
 
 fun BorderWarningSettings.bossBarColor(): BossBar.Color =
     requireNotNull(BossBar.Color.NAMES.value(bossbarColor.lowercase())) {
