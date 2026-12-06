@@ -8,7 +8,7 @@ import kotlin.time.Duration.Companion.seconds
 
 
 data class ProxyConfig(
-    val server: ServerSettings
+    val server: ServerSettings = ServerSettings()
 ): InkConfig()
 
 data class ServerSettings(
