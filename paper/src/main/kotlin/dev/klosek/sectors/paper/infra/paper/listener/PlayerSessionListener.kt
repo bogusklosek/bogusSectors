@@ -58,6 +58,7 @@ class PlayerSessionListener(
     private val playerData: PlayerDataStore,
     private val remoteRespawnPoints: RemoteRespawnPoints,
     private val arrivals: PaperArrivals,
+    private val welcomeTitles: WelcomeTitles?,
     private val client: BackendClient,
     private val logger: Logger,
 ) : Listener {
@@ -137,6 +138,8 @@ class PlayerSessionListener(
         // Like a respawn, the way out of the End lands on the bed block; the server finds the free spot beside it, or there is no bed any more.
         if (response.arrival == TransferCause.RESPAWN || leftTheEnd) player.teleport(player.respawnLocation ?: sectorSpawn)
         transferEntities.attach(playerId = player.uniqueId, entities = response.entities)
+        // Before the arrival actions, so a title a plugin shows there replaces this one.
+        welcomeTitles?.show(player = player, arrival = response.arrival)
         arrivals.arrive(player = player, response = response)
     }
 

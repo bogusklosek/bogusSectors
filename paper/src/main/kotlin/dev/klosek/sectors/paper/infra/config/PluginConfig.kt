@@ -90,9 +90,16 @@ data class SpawnSettings(
 data class WelcomeSettings(
     var enabled: Boolean = true,
 
-    @Comment("Placeholders: {sector}, {type}.")
-    var title: String = "<#FAEDCB>{sector}",
-    var subtitle: String = "<#B8B8C6>Miło Cię tutaj widzieć!",
+    @Comment("Shown on joining the server. Placeholders: {sector}, {type}.")
+    var join: TitleSettings = TitleSettings(title = "<#FAEDCB>Welcome!", subtitle = "<#B8B8C6>You are in sector <#F7D9C4>{sector}"),
+
+    @Comment("Shown on arriving from another sector. Placeholders: {sector}, {type}.")
+    var transfer: TitleSettings = TitleSettings(title = "<#FAEDCB>Welcome!", subtitle = "<#B8B8C6>You crossed into sector <#F7D9C4>{sector}"),
+)
+
+data class TitleSettings(
+    var title: String = "",
+    var subtitle: String = "",
 )
 
 data class BorderWarningSettings(

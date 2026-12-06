@@ -29,6 +29,7 @@ import dev.klosek.sectors.paper.infra.config.heartbeatPeriodTicks
 import dev.klosek.sectors.paper.infra.config.toBackendClientSettings
 import dev.klosek.sectors.paper.infra.config.toComponent
 import dev.klosek.sectors.paper.infra.config.toRegisterRequest
+import dev.klosek.sectors.paper.infra.config.toWelcomeTitles
 import dev.klosek.sectors.paper.infra.integration.SectorPlaceholderExpansion
 import dev.klosek.sectors.paper.infra.paper.adapter.PaperPlayerStateAdapter
 import dev.klosek.sectors.paper.infra.paper.api.ChannelReceivers
@@ -123,6 +124,11 @@ class PaperSectorsPlugin : JavaPlugin() {
             borderTriggerDistance = registration.borderTriggerDistance,
             serverThread = server.scheduler.getMainThreadExecutor(this),
         )
+        val welcomeTitles = if (config.welcome.enabled) {
+            config.welcome.toWelcomeTitles(sector = config.sector, messages = config.messages)
+        } else {
+            null
+        }
         val listener = PlayerSessionListener(
             server = server,
             world = world,
@@ -137,6 +143,7 @@ class PaperSectorsPlugin : JavaPlugin() {
             playerData = playerData,
             remoteRespawnPoints = remoteRespawnPoints,
             arrivals = arrivals,
+            welcomeTitles = welcomeTitles,
             client = backendClient,
             logger = logger,
         )
