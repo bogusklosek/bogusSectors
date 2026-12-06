@@ -7,7 +7,9 @@ dependencies {
 
     compileOnly(libs.velocity.api)
     compileOnly(libs.bundles.netty)
-    implementation(libs.paperink.core)
+    implementation(libs.paperink.core) {
+        exclude(group = "org.slf4j")
+    }
 
     testImplementation(libs.velocity.api)
     testImplementation(libs.bundles.netty)
