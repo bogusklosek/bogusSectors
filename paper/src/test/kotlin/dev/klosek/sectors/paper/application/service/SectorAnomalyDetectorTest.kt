@@ -33,12 +33,34 @@ class SectorAnomalyDetectorTest {
     }
 
     @Test
-    fun sectorMissingFromTheListIsReportedOfflineOnce() {
+    fun sectorMissingFromOneListingIsNotReportedYet() {
         val east = sector(name = "East")
         val west = sector(name = "West")
         detector.newAnomalies(listOf(east, west))
 
+        assertEquals(expected = emptyList(), actual = detector.newAnomalies(listOf(east)))
+    }
+
+    @Test
+    fun sectorMissingFromTwoListingsIsReportedOfflineOnce() {
+        val east = sector(name = "East")
+        val west = sector(name = "West")
+        detector.newAnomalies(listOf(east, west))
+        detector.newAnomalies(listOf(east))
+
         assertEquals(expected = listOf(SectorAnomaly(type = SectorAnomalyType.OFFLINE, sector = west)), actual = detector.newAnomalies(listOf(east)))
+        assertEquals(expected = emptyList(), actual = detector.newAnomalies(listOf(east)))
+    }
+
+    @Test
+    fun sectorBackAfterOneMissedListingIsNotReportedOffline() {
+        val east = sector(name = "East")
+        val west = sector(name = "West")
+        detector.newAnomalies(listOf(east, west))
+        detector.newAnomalies(listOf(east))
+
+        assertEquals(expected = emptyList(), actual = detector.newAnomalies(listOf(east, west)))
+        assertEquals(expected = emptyList(), actual = detector.newAnomalies(listOf(east, west)))
         assertEquals(expected = emptyList(), actual = detector.newAnomalies(listOf(east)))
     }
 

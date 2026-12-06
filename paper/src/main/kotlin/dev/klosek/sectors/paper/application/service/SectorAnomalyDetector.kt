@@ -10,12 +10,15 @@ class SectorAnomalyDetector(
     private val msptThreshold: Double,
 ) {
     private var lastSectors: List<SectorInfo> = emptyList()
+    // Missing from the last listing only: a sector that re-registers is back in the next listing, so it is not offline yet.
+    private var missedOnce: List<SectorInfo> = emptyList()
     private var ongoing: Set<Pair<String, SectorAnomalyType>> = emptySet()
 
     fun newAnomalies(sectors: List<SectorInfo>): List<SectorAnomaly> {
         val listedIds = sectors.mapTo(HashSet()) { it.id }
         // The backend lists only active sectors, so a sector that went offline is one missing from the list.
-        val vanished = lastSectors.filter { it.id !in listedIds }.map { SectorAnomaly(type = SectorAnomalyType.OFFLINE, sector = it) }
+        val vanished = missedOnce.filter { it.id !in listedIds }.map { SectorAnomaly(type = SectorAnomalyType.OFFLINE, sector = it) }
+        missedOnce = lastSectors.filter { it.id !in listedIds }
         val current = sectors.flatMap(::anomaliesOf)
         val started = current.filter { it.key() !in ongoing }
         lastSectors = sectors
