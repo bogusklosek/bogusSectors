@@ -14,42 +14,52 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-class NeighborSectorsTest {
+class ActiveSectorsTest {
     private val east = sector(name = "East", world = WorldType.OVERWORLD, minX = 76)
     private val netherEast = sector(name = "Nether East", world = WorldType.NETHER, minX = 76)
     private val directory = FakeDirectory()
-    private val neighbors = NeighborSectors(directory = directory, world = WorldType.OVERWORLD)
+    private val sectors = ActiveSectors(directory = directory, world = WorldType.OVERWORLD)
 
     @Test
     fun namesTheSectorOfThisWorldContainingTheBlock() {
         directory.next = CompletableFuture.completedFuture(listOf(netherEast, east))
-        neighbors.refresh().join()
+        sectors.refresh().join()
 
-        assertEquals(expected = "East", actual = neighbors.nameAt(blockX = 76, blockZ = 10))
-        assertNull(neighbors.nameAt(blockX = 75, blockZ = 10))
+        assertEquals(expected = "East", actual = sectors.nameAt(blockX = 76, blockZ = 10))
+        assertNull(sectors.nameAt(blockX = 75, blockZ = 10))
     }
 
     @Test
     fun failedRefreshKeepsTheLastKnownSectors() {
         directory.next = CompletableFuture.completedFuture(listOf(east))
-        neighbors.refresh().join()
+        sectors.refresh().join()
         directory.next = CompletableFuture.failedFuture(IllegalStateException("backend down"))
-        neighbors.refresh()
+        sectors.refresh()
 
-        assertEquals(expected = "East", actual = neighbors.nameAt(blockX = 100, blockZ = 0))
+        assertEquals(expected = "East", actual = sectors.nameAt(blockX = 100, blockZ = 0))
     }
 
     @Test
     fun hasSectorAtSeesOnlySectorsOfThisWorld() {
         directory.next = CompletableFuture.completedFuture(listOf(netherEast))
-        neighbors.refresh().join()
-        assertFalse(neighbors.hasSectorAt(blockX = 76, blockZ = 10))
+        sectors.refresh().join()
+        assertFalse(sectors.hasSectorAt(blockX = 76, blockZ = 10))
 
         directory.next = CompletableFuture.completedFuture(listOf(netherEast, east))
-        neighbors.refresh().join()
+        sectors.refresh().join()
 
-        assertTrue(neighbors.hasSectorAt(blockX = 76, blockZ = 10))
-        assertFalse(neighbors.hasSectorAt(blockX = 75, blockZ = 10))
+        assertTrue(sectors.hasSectorAt(blockX = 76, blockZ = 10))
+        assertFalse(sectors.hasSectorAt(blockX = 75, blockZ = 10))
+    }
+
+    @Test
+    fun findsTheSectorOfAnyWorldContainingTheBlock() {
+        directory.next = CompletableFuture.completedFuture(listOf(east, netherEast))
+        sectors.refresh().join()
+
+        assertEquals(expected = netherEast, actual = sectors.sectorAt(world = WorldType.NETHER, blockX = 76, blockZ = 10))
+        assertNull(sectors.sectorAt(world = WorldType.THE_END, blockX = 76, blockZ = 10))
+        assertEquals(expected = listOf(east, netherEast), actual = sectors.all())
     }
 
     private class FakeDirectory : SectorDirectoryGateway {

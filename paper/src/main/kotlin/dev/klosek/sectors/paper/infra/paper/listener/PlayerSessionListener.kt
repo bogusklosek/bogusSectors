@@ -5,6 +5,7 @@ import dev.klosek.sectors.common.sector.PlayerJoinRequest
 import dev.klosek.sectors.common.sector.PlayerJoinResponse
 import dev.klosek.sectors.common.sector.WorldType
 import dev.klosek.sectors.common.transfer.TransferCause
+import dev.klosek.sectors.paper.application.service.PlayerDataStore
 import dev.klosek.sectors.paper.application.service.PlayerStateSaves
 import dev.klosek.sectors.paper.application.service.TransferringPlayers
 import dev.klosek.sectors.paper.application.usecase.CapturePlayerStateUseCase
@@ -12,6 +13,7 @@ import dev.klosek.sectors.paper.application.usecase.SynchronizePlayerStateUseCas
 import dev.klosek.sectors.paper.domain.exception.PlayerStateTooLargeException
 import dev.klosek.sectors.paper.domain.repository.TransferEntityGateway
 import dev.klosek.sectors.paper.infra.paper.adapter.PortalArrivals
+import dev.klosek.sectors.paper.infra.paper.api.PaperArrivals
 import io.papermc.paper.event.player.AsyncPlayerSpawnLocationEvent
 import net.kyori.adventure.text.Component
 import org.bukkit.Location
@@ -44,6 +46,8 @@ class PlayerSessionListener(
     private val playerStateSaves: PlayerStateSaves,
     private val transferringPlayers: TransferringPlayers,
     private val transferEntities: TransferEntityGateway,
+    private val playerData: PlayerDataStore,
+    private val arrivals: PaperArrivals,
     private val client: BackendClient,
     private val logger: Logger,
 ) : Listener {
@@ -96,6 +100,8 @@ class PlayerSessionListener(
         val player = event.player
         val response = joinResponses.remove(player.uniqueId)
         val state = response?.state
+        // Before the state, so the listeners of its apply event can read the data as well.
+        playerData.load(playerId = player.uniqueId, stored = state?.extensions.orEmpty())
         try {
             if (state != null) synchronizePlayerState(state)
         } catch (exception: RuntimeException) {
@@ -116,6 +122,7 @@ class PlayerSessionListener(
         // Like a respawn, the way out of the End lands on the bed block; the server finds the free spot beside it, or there is no bed any more.
         if (response.arrival == TransferCause.RESPAWN || leftTheEnd) player.teleport(player.respawnLocation ?: sectorSpawn)
         transferEntities.attach(playerId = player.uniqueId, entities = response.entities)
+        arrivals.arrive(player = player, response = response)
     }
 
     // Saved even after a transfer: the backend takes the save only while this sector still owns the player.
@@ -124,6 +131,7 @@ class PlayerSessionListener(
         val playerId = event.player.uniqueId
         val leftMidTransfer = transferringPlayers.forget(playerId)
         if (loadedPlayers.remove(playerId)) save(playerId = playerId, rejectionExpected = leftMidTransfer)
+        playerData.forget(playerId)
     }
 
     /** Must run on the server thread, because it captures every online player. */

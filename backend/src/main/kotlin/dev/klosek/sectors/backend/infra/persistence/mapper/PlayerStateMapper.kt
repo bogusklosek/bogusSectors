@@ -4,6 +4,7 @@ import dev.klosek.sectors.backend.infra.persistence.document.AirDocument
 import dev.klosek.sectors.backend.infra.persistence.document.AttributeDocument
 import dev.klosek.sectors.backend.infra.persistence.document.EffectDocument
 import dev.klosek.sectors.backend.infra.persistence.document.ExperienceDocument
+import dev.klosek.sectors.backend.infra.persistence.document.ExtensionDocument
 import dev.klosek.sectors.backend.infra.persistence.document.HealthDocument
 import dev.klosek.sectors.backend.infra.persistence.document.HungerDocument
 import dev.klosek.sectors.backend.infra.persistence.document.ItemCooldownDocument
@@ -47,6 +48,7 @@ fun PlayerState.toDocument(): PlayerStateDocument =
         freezeTicks = freezeTicks,
         respawnPoint = respawnPoint?.toDocument(),
         seenCredits = seenCredits,
+        extensions = extensions.map { (key, data) -> ExtensionDocument(key = key, data = data.value) },
     )
 
 fun PlayerStateDocument.toPlayerState(): PlayerState =
@@ -71,6 +73,8 @@ fun PlayerStateDocument.toPlayerState(): PlayerState =
         freezeTicks = freezeTicks,
         respawnPoint = respawnPoint?.toModel(),
         seenCredits = seenCredits == true,
+        // Null in documents saved before plugins could attach data.
+        extensions = extensions.orEmpty().associate { extension -> extension.key to BinaryData(extension.data) },
     )
 
 private fun SectorPlayerEffect.toDocument(): EffectDocument =

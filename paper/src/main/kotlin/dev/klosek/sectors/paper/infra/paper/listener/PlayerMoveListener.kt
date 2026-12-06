@@ -2,7 +2,7 @@ package dev.klosek.sectors.paper.infra.paper.listener
 
 import dev.klosek.sectors.common.sector.SectorBounds
 import dev.klosek.sectors.common.transfer.TransferCause
-import dev.klosek.sectors.paper.application.service.NeighborSectors
+import dev.klosek.sectors.paper.application.service.ActiveSectors
 import dev.klosek.sectors.paper.application.service.TransferringPlayers
 import dev.klosek.sectors.paper.domain.model.BorderTriggerZone
 import net.kyori.adventure.text.Component
@@ -34,7 +34,7 @@ class PlayerMoveListener(
     private val world: World,
     private val bounds: SectorBounds,
     private val borderTriggerZone: BorderTriggerZone,
-    private val neighborSectors: NeighborSectors,
+    private val activeSectors: ActiveSectors,
     private val transfers: TransferStarter,
     private val transferringPlayers: TransferringPlayers,
     private val borderWarnings: BorderWarningListener?,
@@ -73,7 +73,7 @@ class PlayerMoveListener(
         event.isCancelled = true
         val player = event.player
         val cause = if (event.cause == PlayerTeleportEvent.TeleportCause.END_GATEWAY) TransferCause.END_GATEWAY else TransferCause.MOVE
-        if (!neighborSectors.hasSectorAt(blockX = to.blockX, blockZ = to.blockZ)) {
+        if (!activeSectors.hasSectorAt(blockX = to.blockX, blockZ = to.blockZ)) {
             return player.sendActionBar(if (cause == TransferCause.MOVE) NO_SECTOR_BEYOND else NO_SECTOR_THERE)
         }
         val cooldownLeft = transferringPlayers.transferCooldownLeft(player.uniqueId)
@@ -91,8 +91,8 @@ class PlayerMoveListener(
         // An edge with no sector beyond is a wall, so stepping toward it must not capture the player and ask the backend for nothing.
         val blockX = to.blockX.coerceIn(minimumValue = bounds.minX, maximumValue = bounds.maxX)
         val blockZ = to.blockZ.coerceIn(minimumValue = bounds.minZ, maximumValue = bounds.maxZ)
-        if (stepX != 0 && !neighborSectors.hasSectorAt(blockX = borderTriggerZone.beyondX(stepX), blockZ = blockZ)) stepX = 0
-        if (stepZ != 0 && !neighborSectors.hasSectorAt(blockX = blockX, blockZ = borderTriggerZone.beyondZ(stepZ))) stepZ = 0
+        if (stepX != 0 && !activeSectors.hasSectorAt(blockX = borderTriggerZone.beyondX(stepX), blockZ = blockZ)) stepX = 0
+        if (stepZ != 0 && !activeSectors.hasSectorAt(blockX = blockX, blockZ = borderTriggerZone.beyondZ(stepZ))) stepZ = 0
         if (stepX == 0 && stepZ == 0) return
 
         val cooldownLeft = transferringPlayers.transferCooldownLeft(player.uniqueId)
@@ -109,7 +109,7 @@ class PlayerMoveListener(
         to.world === world &&
             bounds.contains(blockX = from.blockX, blockZ = from.blockZ) &&
             !bounds.contains(blockX = to.blockX, blockZ = to.blockZ) &&
-            !neighborSectors.hasSectorAt(blockX = to.blockX, blockZ = to.blockZ)
+            !activeSectors.hasSectorAt(blockX = to.blockX, blockZ = to.blockZ)
 
     // A vehicle move cannot be cancelled, so the vehicle is pushed back over the edge it crossed.
     private fun pushBackInside(vehicle: Entity, location: Location): Unit {

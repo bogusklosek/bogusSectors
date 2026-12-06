@@ -1,5 +1,7 @@
 package dev.klosek.sectors.paper.application.usecase
 
+import dev.klosek.sectors.common.sector.WorldType
+import dev.klosek.sectors.common.transfer.ArrivalAction
 import dev.klosek.sectors.common.transfer.SectorLocation
 import dev.klosek.sectors.common.transfer.TransferCancelledReason
 import dev.klosek.sectors.common.transfer.TransferCause
@@ -10,6 +12,7 @@ import dev.klosek.sectors.paper.application.service.TransferringPlayers
 import dev.klosek.sectors.paper.domain.exception.PlayerStateCaptureCancelledException
 import dev.klosek.sectors.paper.domain.exception.PlayerStateException
 import dev.klosek.sectors.paper.domain.exception.TransferNotSentException
+import dev.klosek.sectors.paper.domain.repository.DepartureGateway
 import dev.klosek.sectors.paper.domain.repository.PlayerStateGateway
 import dev.klosek.sectors.paper.domain.repository.TransferEntityGateway
 import dev.klosek.sectors.paper.domain.repository.TransferGateway
@@ -24,18 +27,20 @@ class TransferPlayerUseCase(
     private val transfers: TransferGateway,
     private val transferEntities: TransferEntityGateway,
     private val transferringPlayers: TransferringPlayers,
+    private val departures: DepartureGateway,
     private val serverThread: Executor,
 ) {
 
     /**
      * Captures the player's state, detaches the entities that travel with them and asks the backend to move them from [from]
-     * toward [to]; [cause] tells the backend how to find the target sector. Call it on the server thread; the returned future
-     * completes there.
+     * toward [to]; [cause] tells the backend how to find the target sector, and [targetWorld] is the world of [to] for
+     * [TransferCause.PLUGIN], and the target runs [arrivalAction] once the player joined it. Call it on the server thread; the
+     * returned future completes there.
      *
      * The player counts as transferring from the capture on. A refusal or an unsent request releases them and puts the
      * entities back. An accepted transfer or an unknown outcome keeps them locked until they quit, because the proxy may move
      * them at any moment. While the backend is unreachable it fails with [TransferNotSentException] without capturing the
-     * state. A capture cancelled by an event listener completes with [TransferCancelledReason.EVENT_CANCELLED].
+     * state. A departure or capture cancelled by an event listener completes with [TransferCancelledReason.EVENT_CANCELLED].
      *
      * @throws PlayerStateException when the state cannot be captured for another reason.
      */
@@ -44,6 +49,8 @@ class TransferPlayerUseCase(
         from: SectorLocation,
         to: SectorLocation,
         cause: TransferCause = TransferCause.MOVE,
+        targetWorld: WorldType? = null,
+        arrivalAction: ArrivalAction? = null,
     ): CompletableFuture<TransferResult> {
         // A save still on its way could reach the backend after the transfer and overwrite the state the target loads.
         if (playerStateSaves.isPending(playerId)) {
@@ -58,16 +65,24 @@ class TransferPlayerUseCase(
             return CompletableFuture.failedFuture(TransferNotSentException(playerId))
         }
         val (state, entities) = try {
+            if (!departures.allowDeparture(playerId = playerId, cause = cause)) return cancelled(playerId)
             playerStates.capture(playerId) to transferEntities.detach(playerId)
         } catch (exception: PlayerStateCaptureCancelledException) {
-            transferringPlayers.release(playerId)
-            return CompletableFuture.completedFuture(TransferResult.Cancelled(TransferCancelledReason.EVENT_CANCELLED))
+            return cancelled(playerId)
         } catch (exception: RuntimeException) {
             transferringPlayers.release(playerId)
             throw exception
         }
         val pending = try {
-            transfers.transfer(state = state, from = from, to = to, cause = cause, entities = entities)
+            transfers.transfer(
+                state = state,
+                from = from,
+                to = to,
+                cause = cause,
+                entities = entities,
+                targetWorld = targetWorld,
+                arrivalAction = arrivalAction,
+            )
         } catch (exception: RuntimeException) {
             transferEntities.attach(playerId = playerId, entities = entities)
             transferringPlayers.release(playerId)
@@ -82,6 +97,11 @@ class TransferPlayerUseCase(
             },
             serverThread,
         )
+    }
+
+    private fun cancelled(playerId: UUID): CompletableFuture<TransferResult> {
+        transferringPlayers.release(playerId)
+        return CompletableFuture.completedFuture(TransferResult.Cancelled(TransferCancelledReason.EVENT_CANCELLED))
     }
 
     private fun staysInSector(result: TransferResult?, failure: Throwable?): Boolean {

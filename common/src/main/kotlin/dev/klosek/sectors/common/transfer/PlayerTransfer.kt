@@ -2,6 +2,7 @@ package dev.klosek.sectors.common.transfer
 
 import dev.klosek.sectors.common.protocol.Request
 import dev.klosek.sectors.common.sector.PlayerState
+import dev.klosek.sectors.common.sector.WorldType
 import dev.klosek.sectors.common.serialization.TransferResultSerializer
 import dev.klosek.sectors.common.types.BinaryData
 import dev.klosek.sectors.common.types.BinaryUUID
@@ -18,6 +19,10 @@ data class PlayerTransferRequest(
     val state: PlayerState,
     val cause: TransferCause = TransferCause.MOVE,
     val entities: TransferEntities = TransferEntities(),
+    /** The world of [toLocation] for [TransferCause.PLUGIN]; every other cause finds the world on its own. */
+    val targetWorld: WorldType? = null,
+    /** A plugin's action the target runs once the player joined it. */
+    val arrivalAction: ArrivalAction? = null,
 ): Request<PlayerTransferResponse>
 
 /** Why a player leaves their sector, which decides how the backend finds the target sector. */
@@ -32,6 +37,8 @@ enum class TransferCause {
     END_GATEWAY,
     /** Respawned away from their respawn point: the sector holding it, else a spawn sector. Skips the transfer cooldown. */
     RESPAWN,
+    /** Sent by another plugin through the API: the sector of [PlayerTransferRequest.targetWorld] holding [PlayerTransferRequest.toLocation]. */
+    PLUGIN,
 }
 
 /** Entities that travel with the player, serialized by Paper: the [vehicle] they ride and the animals they lead. */
@@ -40,6 +47,10 @@ data class TransferEntities(
     val vehicle: BinaryData? = null,
     val leashed: List<BinaryData> = emptyList(),
 )
+
+/** A plugin's arrival action: the key the plugin registered it under and the payload it encoded. */
+@Serializable
+data class ArrivalAction(val key: String, val payload: BinaryData)
 
 /** A position in a sector's own world; no world is sent, because every sector runs one world. */
 @Serializable

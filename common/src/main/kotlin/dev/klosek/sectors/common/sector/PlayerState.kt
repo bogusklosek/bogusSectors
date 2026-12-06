@@ -31,6 +31,8 @@ data class PlayerState(
     val freezeTicks: Int,
     val respawnPoint: SectorRespawnPoint? = null,
     val seenCredits: Boolean = false,
+    /** Data other plugins attach to the player, by namespaced key; the network stores and carries it without reading it. */
+    val extensions: Map<String, BinaryData> = emptyMap(),
 )
 
 @Serializable

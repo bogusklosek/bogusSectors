@@ -45,6 +45,8 @@ class PlayerController(
                     transferCooldownMillis = joined.transferCooldown.toMillis(),
                     arrival = joined.transfer?.cause,
                     entities = joined.transfer?.entities ?: TransferEntities(),
+                    fromSector = joined.transfer?.source?.value,
+                    arrivalAction = joined.transfer?.arrivalAction,
                 )
                 PlayerJoin.Refused -> PlayerJoinResponse(accepted = false)
             }
@@ -67,6 +69,8 @@ class PlayerController(
                 state = request.state,
                 cause = request.cause,
                 entities = request.entities,
+                targetWorld = request.targetWorld,
+                arrivalAction = request.arrivalAction,
             )
         }, persistenceExecutor)
             .thenCompose { pending -> pending }

@@ -3,6 +3,8 @@ package dev.klosek.sectors.paper.infra.backend.adapter
 import dev.klosek.sectors.common.connection.BackendClient
 import dev.klosek.sectors.common.connection.ClientState
 import dev.klosek.sectors.common.sector.PlayerState
+import dev.klosek.sectors.common.sector.WorldType
+import dev.klosek.sectors.common.transfer.ArrivalAction
 import dev.klosek.sectors.common.transfer.PlayerTransferRequest
 import dev.klosek.sectors.common.transfer.SectorLocation
 import dev.klosek.sectors.common.transfer.TransferCause
@@ -25,6 +27,8 @@ class BackendTransferAdapter(
         to: SectorLocation,
         cause: TransferCause,
         entities: TransferEntities,
+        targetWorld: WorldType?,
+        arrivalAction: ArrivalAction?,
     ): CompletableFuture<TransferResult> {
         val response = client.request(
             PlayerTransferRequest(
@@ -34,6 +38,8 @@ class BackendTransferAdapter(
                 state = state,
                 cause = cause,
                 entities = entities,
+                targetWorld = targetWorld,
+                arrivalAction = arrivalAction,
             ),
         )
         // shortcut: BackendClient fails a request before returning it only when it never sent it (not registered, overloaded,

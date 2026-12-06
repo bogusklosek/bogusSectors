@@ -4,6 +4,7 @@ plugins {
 
 dependencies {
     implementation(project(":common"))
+    implementation(project(":api"))
 
     compileOnly(libs.paper.api)
     compileOnly(libs.bundles.netty)

@@ -1,7 +1,9 @@
 package dev.klosek.sectors.paper.application.usecase
 
 import dev.klosek.sectors.common.sector.PlayerState
+import dev.klosek.sectors.common.sector.WorldType
 import dev.klosek.sectors.common.sector.playerStateOf
+import dev.klosek.sectors.common.transfer.ArrivalAction
 import dev.klosek.sectors.common.transfer.SectorLocation
 import dev.klosek.sectors.common.transfer.TransferCancelledReason
 import dev.klosek.sectors.common.transfer.TransferCause
@@ -13,6 +15,7 @@ import dev.klosek.sectors.paper.application.service.PlayerStateSaves
 import dev.klosek.sectors.paper.application.service.TransferringPlayers
 import dev.klosek.sectors.paper.domain.exception.PlayerStateCaptureCancelledException
 import dev.klosek.sectors.paper.domain.exception.TransferNotSentException
+import dev.klosek.sectors.paper.domain.repository.DepartureGateway
 import dev.klosek.sectors.paper.domain.repository.PlayerStateGateway
 import dev.klosek.sectors.paper.domain.repository.PlayerStateRepository
 import dev.klosek.sectors.paper.domain.repository.TransferEntityGateway
@@ -129,12 +132,25 @@ class TransferPlayerUseCaseTest {
         assertEquals(expected = 0, actual = transferEntities.detaches)
     }
 
+    @Test
+    fun cancelledDepartureEndsAsCancelledWithoutCapturingTheState() {
+        val playerStates = FakePlayerStates()
+        val useCase = useCase(playerStates = playerStates, departures = FakeDepartures(allowed = false))
+
+        val result = useCase(playerId = playerId, from = from, to = to)
+
+        assertEquals(expected = TransferResult.Cancelled(TransferCancelledReason.EVENT_CANCELLED), actual = result.join())
+        assertFalse(transferringPlayers.isTransferring(playerId))
+        assertEquals(expected = 0, actual = playerStates.captures)
+    }
+
     private fun transferWith(response: CompletableFuture<TransferResult>): CompletableFuture<TransferResult> =
         useCase(transfers = FakeTransfers(response = response))(playerId = playerId, from = from, to = to)
 
     private fun useCase(
         playerStates: PlayerStateGateway = FakePlayerStates(),
         transfers: TransferGateway = FakeTransfers(response = CompletableFuture()),
+        departures: DepartureGateway = FakeDepartures(allowed = true),
     ): TransferPlayerUseCase =
         TransferPlayerUseCase(
             playerStates = playerStates,
@@ -142,6 +158,7 @@ class TransferPlayerUseCaseTest {
             transfers = transfers,
             transferEntities = transferEntities,
             transferringPlayers = transferringPlayers,
+            departures = departures,
             serverThread = Executor { it.run() },
         )
 
@@ -169,10 +186,16 @@ class TransferPlayerUseCaseTest {
             to: SectorLocation,
             cause: TransferCause,
             entities: TransferEntities,
+            targetWorld: WorldType?,
+            arrivalAction: ArrivalAction?,
         ): CompletableFuture<TransferResult> {
             sentEntities = entities
             return response
         }
+    }
+
+    private class FakeDepartures(private val allowed: Boolean) : DepartureGateway {
+        override fun allowDeparture(playerId: UUID, cause: TransferCause): Boolean = allowed
     }
 
     private class FakeTransferEntities : TransferEntityGateway {

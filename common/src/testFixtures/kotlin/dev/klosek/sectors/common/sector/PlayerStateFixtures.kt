@@ -48,4 +48,5 @@ fun playerStateOf(uuid: UUID = UUID(0L, 1L), lastSector: String = "spawn"): Play
         gameMode = SectorPlayerGameMode.SURVIVAL,
         fireTicks = 0,
         freezeTicks = 0,
+        extensions = mapOf("example:rank" to BinaryData(byteArrayOf(10, 3, 118, 105, 112))),
     )

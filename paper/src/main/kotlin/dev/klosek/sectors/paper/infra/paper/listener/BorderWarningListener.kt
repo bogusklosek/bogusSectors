@@ -1,6 +1,6 @@
 package dev.klosek.sectors.paper.infra.paper.listener
 
-import dev.klosek.sectors.paper.application.service.NeighborSectors
+import dev.klosek.sectors.paper.application.service.ActiveSectors
 import dev.klosek.sectors.paper.domain.model.BorderTriggerZone
 import dev.klosek.sectors.paper.infra.config.BorderWarningSettings
 import dev.klosek.sectors.paper.infra.config.BorderWarningType
@@ -27,7 +27,7 @@ import kotlin.math.ceil
  */
 class BorderWarningListener(
     private val triggerZone: BorderTriggerZone,
-    private val neighborSectors: NeighborSectors,
+    private val activeSectors: ActiveSectors,
     settings: BorderWarningSettings,
 ) : Listener {
     private val distance = settings.distance
@@ -68,7 +68,7 @@ class BorderWarningListener(
 
     private fun update(player: Player, location: Location): Unit {
         val approach = triggerZone.nearestApproach(x = location.x, z = location.z, within = distance)
-        val sector = approach?.let { neighborSectors.nameAt(blockX = it.beyondX, blockZ = it.beyondZ) }
+        val sector = approach?.let { activeSectors.nameAt(blockX = it.beyondX, blockZ = it.beyondZ) }
         if (approach == null || sector == null) return hide(player)
 
         val blocks = ceil(approach.blocksLeft).toInt().coerceIn(minimumValue = 0, maximumValue = maxBlocks)

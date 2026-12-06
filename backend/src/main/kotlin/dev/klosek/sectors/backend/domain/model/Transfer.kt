@@ -1,5 +1,6 @@
 package dev.klosek.sectors.backend.domain.model
 
+import dev.klosek.sectors.common.transfer.ArrivalAction
 import dev.klosek.sectors.common.transfer.SectorLocation
 import dev.klosek.sectors.common.transfer.TransferCause
 import dev.klosek.sectors.common.transfer.TransferEntities
@@ -14,6 +15,7 @@ data class Transfer(
     val createdAtNanos: Long,
     val cause: TransferCause = TransferCause.MOVE,
     val entities: TransferEntities = TransferEntities(),
+    val arrivalAction: ArrivalAction? = null,
 ) {
     fun isExpiredAt(nowNanos: Long, timeout: Duration): Boolean = nowNanos - createdAtNanos >= timeout.toNanos()
 }

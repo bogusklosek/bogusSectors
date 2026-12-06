@@ -17,6 +17,8 @@ import dev.klosek.sectors.backend.domain.service.TransferDestinationResolver
 import dev.klosek.sectors.common.connection.ConnectionClosedException
 import dev.klosek.sectors.common.connection.RequestTimeoutException
 import dev.klosek.sectors.common.sector.PlayerState
+import dev.klosek.sectors.common.sector.WorldType
+import dev.klosek.sectors.common.transfer.ArrivalAction
 import dev.klosek.sectors.common.transfer.ProxyMovePlayerRequest
 import dev.klosek.sectors.common.transfer.SectorLocation
 import dev.klosek.sectors.common.transfer.TransferCause
@@ -51,12 +53,14 @@ class TransferPlayerUseCase(
         state: PlayerState,
         cause: TransferCause,
         entities: TransferEntities,
+        targetWorld: WorldType? = null,
+        arrivalAction: ArrivalAction? = null,
     ): CompletableFuture<TransferResult> {
         require(state.uuid == playerId) { "state belongs to ${state.uuid}, not to $playerId" }
         val source = sectors.findByGateway(gateway)?.descriptor ?: return refused(TransferRefusedReason.PLAYER_NOT_FOUND)
         // A respawn transfer carries a dead player to their bed, which the cooldown must not keep from them.
         if (cause != TransferCause.RESPAWN && !cooldowns.remaining(playerId).isZero) return refused(TransferRefusedReason.TRANSFER_COOLDOWN)
-        val destination = destinationFor(source = source, from = fromLocation, to = toLocation, state = state, cause = cause)
+        val destination = destinationFor(source = source, from = fromLocation, to = toLocation, state = state, cause = cause, targetWorld = targetWorld)
             ?: return refused(TransferRefusedReason.UNKNOWN_SECTOR)
         if (destination.sector.descriptor.id == source.id) return refused(TransferRefusedReason.ALREADY_IN_SECTOR)
         targetRefusal(destination.sector)?.let { return refused(it) }
@@ -81,6 +85,7 @@ class TransferPlayerUseCase(
                 createdAtNanos = nanoTime(),
                 cause = cause,
                 entities = entities,
+                arrivalAction = arrivalAction,
             )
             check(transfers.create(reserved)) { "player $playerId still has a transfer under its lock" }
             reserved
@@ -116,6 +121,7 @@ class TransferPlayerUseCase(
         to: SectorLocation,
         state: PlayerState,
         cause: TransferCause,
+        targetWorld: WorldType?,
     ): TransferDestination? =
         when (cause) {
             TransferCause.MOVE -> destinations.resolve(source = source, from = from, to = to)
@@ -123,6 +129,7 @@ class TransferPlayerUseCase(
             TransferCause.END_PORTAL -> portals.endPortal(source = source, respawnPoint = state.respawnPoint)
             TransferCause.END_GATEWAY -> portals.endGateway(source = source, exit = to)
             TransferCause.RESPAWN -> portals.respawn(source = source, respawnPoint = state.respawnPoint)
+            TransferCause.PLUGIN -> targetWorld?.let { portals.pointIn(world = it, location = to) }
         }
 
     private fun targetRefusal(target: RegisteredSector): TransferRefusedReason? {

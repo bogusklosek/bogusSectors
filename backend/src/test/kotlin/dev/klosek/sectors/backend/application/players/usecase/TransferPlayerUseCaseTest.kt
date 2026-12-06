@@ -24,6 +24,7 @@ import dev.klosek.sectors.common.sector.PlayerState
 import dev.klosek.sectors.common.sector.SectorRespawnPoint
 import dev.klosek.sectors.common.sector.WorldType
 import dev.klosek.sectors.common.sector.playerStateOf
+import dev.klosek.sectors.common.transfer.ArrivalAction
 import dev.klosek.sectors.common.transfer.ProxyMovePlayerRequest
 import dev.klosek.sectors.common.transfer.ProxyMovePlayerResponse
 import dev.klosek.sectors.common.transfer.SectorLocation
@@ -235,6 +236,29 @@ class TransferPlayerUseCaseTest {
         assertThat(transfers.findByPlayer(playerId)).isNull()
     }
 
+    @Test
+    fun `a plugin transfer goes to the sector of the target world holding the point`() {
+        sectors.save(RegisteredSector(descriptor = sectorOf("nether").copy(world = WorldType.NETHER), gateway = FakeGateway(serial = 5), stats = idle()))
+        val target = from.copy(x = 50.5, z = 40.5)
+
+        assertThat(attempt(to = target, cause = TransferCause.PLUGIN, targetWorld = WorldType.NETHER)).isEqualTo(TransferResult.Accepted)
+        assertThat(transfers.findByPlayer(playerId)?.target).isEqualTo(SectorId("nether"))
+        assertThat(transfers.findByPlayer(playerId)?.targetLocation).isEqualTo(target)
+    }
+
+    @Test
+    fun `a plugin transfer without a target world is refused as an unknown sector`() {
+        assertThat(attempt(cause = TransferCause.PLUGIN)).isEqualTo(TransferResult.Refused(TransferRefusedReason.UNKNOWN_SECTOR))
+    }
+
+    @Test
+    fun `the transfer keeps the arrival action for the target`() {
+        val action = ArrivalAction(key = "shop:open", payload = BinaryData(byteArrayOf(7)))
+
+        assertThat(attempt(arrivalAction = action)).isEqualTo(TransferResult.Accepted)
+        assertThat(transfers.findByPlayer(playerId)?.arrivalAction).isEqualTo(action)
+    }
+
     private fun targetJoinsThenRefuses(reason: TransferRefusedReason): ProxyMovePlayerResponse {
         transfers.findByPlayer(playerId)?.let { transfers.remove(it) }
         states.save(playerStateOf(uuid = playerId, lastSector = "world-b"))
@@ -249,6 +273,8 @@ class TransferPlayerUseCaseTest {
         state: PlayerState = playerStateOf(uuid = playerId),
         cause: TransferCause = TransferCause.MOVE,
         entities: TransferEntities = TransferEntities(),
+        targetWorld: WorldType? = null,
+        arrivalAction: ArrivalAction? = null,
     ): TransferResult =
         transferPlayer(
             gateway = gateway,
@@ -258,5 +284,7 @@ class TransferPlayerUseCaseTest {
             state = state,
             cause = cause,
             entities = entities,
+            targetWorld = targetWorld,
+            arrivalAction = arrivalAction,
         ).get(5, TimeUnit.SECONDS)
 }

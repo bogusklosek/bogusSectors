@@ -2,6 +2,7 @@ package dev.klosek.sectors.paper.infra.paper.adapter
 
 import dev.klosek.sectors.common.sector.*
 import dev.klosek.sectors.common.types.BinaryData
+import dev.klosek.sectors.paper.application.service.PlayerDataStore
 import dev.klosek.sectors.paper.domain.repository.PlayerStateGateway
 import dev.klosek.sectors.paper.infra.paper.event.PlayerStateApplyEvent
 import dev.klosek.sectors.paper.infra.paper.event.PlayerStateCaptureEvent
@@ -30,6 +31,7 @@ class PaperPlayerStateAdapter(
     private val worldType: WorldType,
     private val bounds: SectorBounds,
     private val remoteRespawnPoints: RemoteRespawnPoints,
+    private val playerData: PlayerDataStore,
 ) : PlayerStateGateway {
 
     override fun capture(playerId: UUID): PlayerState {
@@ -133,6 +135,7 @@ class PaperPlayerStateAdapter(
             freezeTicks = player.freezeTicks,
             respawnPoint = captureRespawnPoint(player),
             seenCredits = player.hasSeenWinScreen(),
+            extensions = playerData.capture(player.uniqueId),
         )
     }
 

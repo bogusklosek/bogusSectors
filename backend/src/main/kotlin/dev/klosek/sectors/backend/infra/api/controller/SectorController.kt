@@ -3,6 +3,7 @@ package dev.klosek.sectors.backend.infra.api.controller
 import dev.klosek.sectors.backend.application.sectors.usecase.ListActiveSectorsUseCase
 import dev.klosek.sectors.backend.application.sectors.usecase.RecordSectorHeartbeatUseCase
 import dev.klosek.sectors.backend.application.sectors.usecase.RegisterSectorUseCase
+import dev.klosek.sectors.backend.application.sectors.usecase.RelayChannelMessageUseCase
 import dev.klosek.sectors.backend.domain.model.ActiveSector
 import dev.klosek.sectors.backend.domain.model.SectorDescriptor
 import dev.klosek.sectors.backend.domain.model.SectorId
@@ -13,6 +14,7 @@ import dev.klosek.sectors.backend.infra.api.packet.PacketHandler
 import dev.klosek.sectors.common.connection.Connection
 import dev.klosek.sectors.common.registration.SectorRegisterRequest
 import dev.klosek.sectors.common.registration.SectorRegisterResponse
+import dev.klosek.sectors.common.sector.ChannelMessageSend
 import dev.klosek.sectors.common.sector.SectorHeartbeat
 import dev.klosek.sectors.common.sector.SectorInfo
 import dev.klosek.sectors.common.sector.SectorListRequest
@@ -24,6 +26,7 @@ class SectorController(
     private val registerSector: RegisterSectorUseCase,
     private val recordSectorHeartbeat: RecordSectorHeartbeatUseCase,
     private val listActiveSectors: ListActiveSectorsUseCase,
+    private val relayChannelMessage: RelayChannelMessageUseCase,
 ) {
     @PacketHandler
     fun register(request: SectorRegisterRequest, connection: Connection): SectorRegisterResponse =
@@ -40,6 +43,11 @@ class SectorController(
     @PacketHandler
     fun list(request: SectorListRequest): SectorListResponse =
         SectorListResponse(sectors = listActiveSectors().map { sector -> sector.toInfo() })
+
+    @PacketHandler
+    fun relay(message: ChannelMessageSend, connection: Connection): Unit {
+        relayChannelMessage(gateway = ConnectionGateway(connection), message = message)
+    }
 }
 
 private fun SectorRegisterRequest.toDescriptor(): SectorDescriptor =

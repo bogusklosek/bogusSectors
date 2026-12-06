@@ -9,6 +9,8 @@ import dev.klosek.sectors.common.registration.ProxyRegisterRequest
 import dev.klosek.sectors.common.registration.ProxyRegisterResponse
 import dev.klosek.sectors.common.registration.SectorRegisterRequest
 import dev.klosek.sectors.common.registration.SectorRegisterResponse
+import dev.klosek.sectors.common.sector.ChannelMessageDelivery
+import dev.klosek.sectors.common.sector.ChannelMessageSend
 import dev.klosek.sectors.common.sector.PlayerJoinRequest
 import dev.klosek.sectors.common.sector.PlayerJoinResponse
 import dev.klosek.sectors.common.sector.PlayerRouteRequest
@@ -26,6 +28,7 @@ import dev.klosek.sectors.common.sector.SectorType
 import dev.klosek.sectors.common.sector.SpawnPoint
 import dev.klosek.sectors.common.sector.WorldType
 import dev.klosek.sectors.common.sector.playerStateOf
+import dev.klosek.sectors.common.transfer.ArrivalAction
 import dev.klosek.sectors.common.transfer.PlayerTransferRequest
 import dev.klosek.sectors.common.transfer.PlayerTransferResponse
 import dev.klosek.sectors.common.transfer.ProxyMovePlayerRequest
@@ -119,6 +122,8 @@ class SectorsProtocolTest {
                     vehicle = BinaryData(byteArrayOf(10, 0, 1)),
                     leashed = listOf(BinaryData(byteArrayOf(10, 0, 2)), BinaryData(byteArrayOf(10, 0, 3))),
                 ),
+                fromSector = "world-a",
+                arrivalAction = ArrivalAction(key = "shop:open", payload = BinaryData(byteArrayOf(7))),
             ),
         )
     }
@@ -155,6 +160,18 @@ class SectorsProtocolTest {
                 entities = TransferEntities(leashed = listOf(BinaryData(byteArrayOf(10, 0, 4)))),
             ),
         )
+        assertRoundTrip(
+            type.requestSerializer,
+            PlayerTransferRequest(
+                uuid = UUID(0L, 1L),
+                fromLocation = SectorLocation(x = 0.5, y = 64.0, z = 0.5, yaw = 0.0f, pitch = 0.0f),
+                toLocation = SectorLocation(x = 1200.5, y = 70.0, z = -300.5, yaw = 0.0f, pitch = 0.0f),
+                state = playerStateOf(),
+                cause = TransferCause.PLUGIN,
+                targetWorld = WorldType.NETHER,
+                arrivalAction = ArrivalAction(key = "shop:open", payload = BinaryData(byteArrayOf(7))),
+            ),
+        )
         assertRoundTrip(type.responseSerializer, PlayerTransferResponse(result = TransferResult.Accepted))
         assertRoundTrip(
             type.responseSerializer,
@@ -163,6 +180,20 @@ class SectorsProtocolTest {
         assertRoundTrip(
             type.responseSerializer,
             PlayerTransferResponse(result = TransferResult.Cancelled(TransferCancelledReason.PLAYER_DIED)),
+        )
+    }
+
+    @Test
+    fun channelMessagesRoundTrip() {
+        val payload = BinaryData(byteArrayOf(1, 2, 3))
+
+        assertRoundTrip(
+            catalogMessage<ChannelMessageSend>().serializer,
+            ChannelMessageSend(channel = "shop:prices", payload = payload, target = "world-b"),
+        )
+        assertRoundTrip(
+            catalogMessage<ChannelMessageDelivery>().serializer,
+            ChannelMessageDelivery(channel = "shop:prices", payload = payload, source = "world-a"),
         )
     }
 

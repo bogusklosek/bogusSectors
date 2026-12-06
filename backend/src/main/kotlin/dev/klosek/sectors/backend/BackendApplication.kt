@@ -9,6 +9,7 @@ import dev.klosek.sectors.backend.application.players.usecase.TransferPlayerUseC
 import dev.klosek.sectors.backend.application.sectors.usecase.EvictInactiveSectorsUseCase
 import dev.klosek.sectors.backend.application.sectors.usecase.ListActiveSectorsUseCase
 import dev.klosek.sectors.backend.application.sectors.usecase.RecordSectorHeartbeatUseCase
+import dev.klosek.sectors.backend.application.sectors.usecase.RelayChannelMessageUseCase
 import dev.klosek.sectors.backend.application.sectors.usecase.RegisterProxyUseCase
 import dev.klosek.sectors.backend.application.sectors.usecase.RegisterSectorUseCase
 import dev.klosek.sectors.backend.application.sectors.usecase.UnregisterClientUseCase
@@ -50,6 +51,9 @@ class BackendApplication {
 
     @Bean
     fun recordSectorHeartbeatUseCase(sectors: SectorRepository): RecordSectorHeartbeatUseCase = RecordSectorHeartbeatUseCase(sectors)
+
+    @Bean
+    fun relayChannelMessageUseCase(sectors: SectorRepository): RelayChannelMessageUseCase = RelayChannelMessageUseCase(sectors)
 
     @Bean
     fun listActiveSectorsUseCase(sectors: SectorRepository): ListActiveSectorsUseCase = ListActiveSectorsUseCase(sectors)

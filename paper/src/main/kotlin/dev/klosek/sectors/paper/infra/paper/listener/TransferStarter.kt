@@ -1,5 +1,7 @@
 package dev.klosek.sectors.paper.infra.paper.listener
 
+import dev.klosek.sectors.common.sector.WorldType
+import dev.klosek.sectors.common.transfer.ArrivalAction
 import dev.klosek.sectors.common.transfer.SectorLocation
 import dev.klosek.sectors.common.transfer.TransferCause
 import dev.klosek.sectors.common.transfer.TransferRefusedReason
@@ -9,6 +11,7 @@ import dev.klosek.sectors.paper.domain.exception.TransferNotSentException
 import net.kyori.adventure.text.Component
 import org.bukkit.Location
 import org.bukkit.entity.Player
+import java.util.concurrent.CompletableFuture
 import java.util.concurrent.CompletionException
 import java.util.logging.Logger
 
@@ -18,20 +21,49 @@ internal val NO_SECTOR_BEYOND: Component = Component.text("There is no sector be
 internal val NO_SECTOR_THERE: Component = Component.text("There is no sector where this leads.")
 private val TRANSFER_FAILED: Component = Component.text("Your transfer to the next sector failed. Please rejoin.")
 
-/** Starts transfers for the listeners and tells the player why one did not happen. Server thread only. */
+/** Starts transfers for the listeners and the API and tells the player why one did not happen. Server thread only. */
 class TransferStarter(
     private val transferPlayer: TransferPlayerUseCase,
     private val logger: Logger,
 ) {
 
-    fun start(player: Player, from: Location, to: Location, cause: TransferCause = TransferCause.MOVE): Unit {
+    /** The returned future completes on the server thread, after the player was told the outcome. */
+    fun start(player: Player, from: Location, to: Location, cause: TransferCause = TransferCause.MOVE): CompletableFuture<TransferResult> =
+        send(player = player, from = from.toSectorLocation(), to = to.toSectorLocation(), cause = cause, targetWorld = null, arrivalAction = null)
+
+    /** Sends [player] to the sector of [world] holding [to], wherever that sector lies; that sector runs [arrivalAction] on them. */
+    fun startTo(player: Player, world: WorldType, to: SectorLocation, arrivalAction: ArrivalAction?): CompletableFuture<TransferResult> =
+        send(
+            player = player,
+            from = player.location.toSectorLocation(),
+            to = to,
+            cause = TransferCause.PLUGIN,
+            targetWorld = world,
+            arrivalAction = arrivalAction,
+        )
+
+    private fun send(
+        player: Player,
+        from: SectorLocation,
+        to: SectorLocation,
+        cause: TransferCause,
+        targetWorld: WorldType?,
+        arrivalAction: ArrivalAction?,
+    ): CompletableFuture<TransferResult> {
         // Puts the items on the cursor and in the crafting grid back into the inventory before it is captured.
         player.closeInventory()
-        transferPlayer(playerId = player.uniqueId, from = from.toSectorLocation(), to = to.toSectorLocation(), cause = cause)
+        return transferPlayer(
+            playerId = player.uniqueId,
+            from = from,
+            to = to,
+            cause = cause,
+            targetWorld = targetWorld,
+            arrivalAction = arrivalAction,
+        )
             .whenComplete { result, failure -> reportOutcome(player = player, result = result, failure = failure, cause = cause) }
     }
 
-    // A cancelled transfer says nothing: the plugin that cancelled the capture, a combat tag for example, tells the player why.
+    // A cancelled transfer says nothing: the plugin that cancelled the departure, a combat tag for example, tells the player why.
     private fun reportOutcome(player: Player, result: TransferResult?, failure: Throwable?, cause: TransferCause): Unit {
         if (!player.isOnline) return
         val failureCause = failure?.let { (it as? CompletionException)?.cause ?: it }

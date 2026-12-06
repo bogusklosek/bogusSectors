@@ -15,6 +15,7 @@ rootProject.name = "bogusSectors"
 
 include("common")
 
+include("api")
 include("paper")
 include("velocity")
 include("backend")

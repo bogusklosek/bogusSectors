@@ -12,6 +12,7 @@ internal class FakeGateway(
 ) : ClientGateway {
     private val open = AtomicBoolean(true)
     val replacedCalls = AtomicInteger()
+    val sent = mutableListOf<Message>()
 
     override val isOpen: Boolean
         get() = open.get()
@@ -32,8 +33,11 @@ internal class FakeGateway(
         }
     }
 
-    override fun send(message: Message): Boolean =
-        throw UnsupportedOperationException("FakeGateway does not send")
+    override fun send(message: Message): Boolean {
+        if (!isOpen) return false
+        sent += message
+        return true
+    }
 
     fun close() {
         open.set(false)

@@ -1,6 +1,7 @@
 package dev.klosek.sectors.common.sector
 
 import dev.klosek.sectors.common.protocol.Request
+import dev.klosek.sectors.common.transfer.ArrivalAction
 import dev.klosek.sectors.common.transfer.SectorLocation
 import dev.klosek.sectors.common.transfer.TransferCause
 import dev.klosek.sectors.common.transfer.TransferEntities
@@ -17,6 +18,7 @@ data class PlayerJoinRequest(val uuid: BinaryUUID) : Request<PlayerJoinResponse>
  * [targetLocation] and [entities] are set only when this join completes a transfer. [arrival] is the cause of the transfer that
  * brought the player here, null on a plain join, so the sector can place them.
  * [transferCooldownMillis] is how long the backend still refuses the player's transfers.
+ * [fromSector] is the sector the player came from and [arrivalAction] the plugin action they brought, both set only with [arrival].
  */
 @Serializable
 @SerialName("players.join.response")
@@ -27,4 +29,6 @@ data class PlayerJoinResponse(
     val transferCooldownMillis: Long = 0,
     val arrival: TransferCause? = null,
     val entities: TransferEntities = TransferEntities(),
+    val fromSector: String? = null,
+    val arrivalAction: ArrivalAction? = null,
 )

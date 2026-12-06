@@ -14,7 +14,7 @@ private const val NETHER_SCALE = 8.0
 // Vanilla's obsidian platform beside the End's main island, where every entry into the End lands.
 private val END_ENTRY = SectorLocation(x = 100.5, y = 49.0, z = 0.5, yaw = 90.0f, pitch = 0.0f)
 
-/** Finds where a portal or a respawn takes a player: a point looked up in one world, not a line walked across borders. */
+/** Finds where a portal, a respawn or another plugin's teleport takes a player: a point looked up in one world, not a line walked across borders. */
 class PortalDestinationResolver(
     private val sectors: SectorRepository,
     private val spawns: SpawnSectorSelector,
@@ -49,7 +49,8 @@ class PortalDestinationResolver(
         return TransferDestination(sector = spawn, location = spawn.descriptor.spawn.toSectorLocation())
     }
 
-    private fun pointIn(world: WorldType, location: SectorLocation): TransferDestination? {
+    /** The sector of [world] holding [location], arrived at the nearest point outside its trigger zone. */
+    fun pointIn(world: WorldType, location: SectorLocation): TransferDestination? {
         val blockX = floor(location.x).toInt()
         val blockZ = floor(location.z).toInt()
         val sector = sectors.findAll().firstOrNull { sector ->
