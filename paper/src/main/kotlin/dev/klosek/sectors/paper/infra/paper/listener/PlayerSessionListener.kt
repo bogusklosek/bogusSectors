@@ -14,9 +14,11 @@ import dev.klosek.sectors.paper.domain.exception.PlayerStateTooLargeException
 import dev.klosek.sectors.paper.domain.repository.TransferEntityGateway
 import dev.klosek.sectors.paper.infra.paper.adapter.PortalArrivals
 import dev.klosek.sectors.paper.infra.paper.api.PaperArrivals
+import io.papermc.paper.ban.BanListType
 import io.papermc.paper.event.player.AsyncPlayerSpawnLocationEvent
 import net.kyori.adventure.text.Component
 import org.bukkit.Location
+import org.bukkit.Server
 import org.bukkit.World
 import org.bukkit.event.EventHandler
 import org.bukkit.event.EventPriority
@@ -36,7 +38,13 @@ private val PREVIOUS_STATE_UNSAVED: Component = Component.text("Your data from y
 // Standing in the portal keeps renewing it, so as in vanilla the player steps out before the portal takes them back.
 private const val ARRIVAL_PORTAL_COOLDOWN_TICKS = 20
 
+private data class LoginRefusal(
+    val result: AsyncPlayerPreLoginEvent.Result,
+    val message: Component,
+)
+
 class PlayerSessionListener(
+    private val server: Server,
     private val world: World,
     private val worldType: WorldType,
     private val sectorSpawn: Location,
@@ -62,6 +70,12 @@ class PlayerSessionListener(
     @EventHandler(priority = EventPriority.HIGHEST)
     fun onPreLogin(event: AsyncPlayerPreLoginEvent): Unit {
         if (event.loginResult != AsyncPlayerPreLoginEvent.Result.ALLOWED) return
+        // Paper runs these checks only after the join below has claimed the player, so a refused player would stay claimed.
+        val refusal = refusalOf(event)
+        if (refusal != null) {
+            event.disallow(refusal.result, refusal.message)
+            return
+        }
         // Otherwise the join below would load the state from before the player's last visit here.
         if (!playerStateSaves.deliverUnanswered(event.uniqueId).join()) {
             event.disallow(AsyncPlayerPreLoginEvent.Result.KICK_OTHER, PREVIOUS_STATE_UNSAVED)
@@ -158,6 +172,57 @@ class PlayerSessionListener(
         }
         return response.copy(targetLocation = landing)
     }
+
+    // Ops with bypassesPlayerLimit may join a full server in vanilla; this refuses them too.
+    private fun refusalOf(event: AsyncPlayerPreLoginEvent): LoginRefusal? {
+        val profileBans = server.getBanList(BanListType.PROFILE)
+        if (profileBans.isBanned(event.playerProfile)) {
+            val reason = profileBans.getBanEntry(event.playerProfile)?.reason
+            return LoginRefusal(
+                result = AsyncPlayerPreLoginEvent.Result.KICK_BANNED,
+                message = banMessage(
+                    reason = reason,
+                    banned = "multiplayer.disconnect.banned",
+                    bannedWithReason = "multiplayer.disconnect.banned.reason",
+                ),
+            )
+        }
+        val ipBans = server.getBanList(BanListType.IP)
+        if (ipBans.isBanned(event.address)) {
+            val reason = ipBans.getBanEntry(event.address)?.reason
+            return LoginRefusal(
+                result = AsyncPlayerPreLoginEvent.Result.KICK_BANNED,
+                message = banMessage(
+                    reason = reason,
+                    banned = "multiplayer.disconnect.ip_banned",
+                    bannedWithReason = "multiplayer.disconnect.banned_ip.reason",
+                ),
+            )
+        }
+        if (server.hasWhitelist()) {
+            val player = server.getOfflinePlayer(event.uniqueId)
+            if (!player.isWhitelisted && !player.isOp) {
+                return LoginRefusal(
+                    result = AsyncPlayerPreLoginEvent.Result.KICK_WHITELIST,
+                    message = Component.translatable("multiplayer.disconnect.not_whitelisted"),
+                )
+            }
+        }
+        if (server.onlinePlayers.size >= server.maxPlayers) {
+            return LoginRefusal(
+                result = AsyncPlayerPreLoginEvent.Result.KICK_FULL,
+                message = Component.translatable("multiplayer.disconnect.server_full"),
+            )
+        }
+        return null
+    }
+
+    private fun banMessage(reason: String?, banned: String, bannedWithReason: String): Component =
+        if (reason.isNullOrBlank()) {
+            Component.translatable(banned)
+        } else {
+            Component.translatable(bannedWithReason, Component.text(reason))
+        }
 
     private fun save(playerId: UUID, rejectionExpected: Boolean): CompletableFuture<*> {
         val state = try {

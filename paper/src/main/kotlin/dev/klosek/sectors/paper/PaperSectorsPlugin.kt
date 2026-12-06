@@ -116,6 +116,7 @@ class PaperSectorsPlugin : JavaPlugin() {
             serverThread = server.scheduler.getMainThreadExecutor(this),
         )
         val listener = PlayerSessionListener(
+            server = server,
             world = world,
             worldType = registration.world,
             sectorSpawn = sectorSpawn,
