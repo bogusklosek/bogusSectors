@@ -6,3 +6,4 @@ backend/build/
 paper/build/
 common/build/
 velocity/build/
+*.pem
