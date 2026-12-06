@@ -133,7 +133,7 @@ class TransferPlayerUseCaseTest {
         assertThat(states.findById(playerId)).isEqualTo(playerStateOf(uuid = playerId, lastSector = "world-a"))
         assertThat(transfers.findByPlayer(playerId)?.target).isEqualTo(SectorId("world-b"))
         assertThat(transfers.findByPlayer(playerId)?.targetLocation).isEqualTo(towardsWorldB.copy(x = 105.0))
-        assertThat(forwarded).containsExactly(ProxyMovePlayerRequest(uuid = playerId, server = "world-b"))
+        assertThat(forwarded).containsExactly(ProxyMovePlayerRequest(uuid = playerId, sector = "world-b"))
     }
 
     @Test

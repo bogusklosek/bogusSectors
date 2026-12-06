@@ -66,7 +66,7 @@ class PaperSectorsApi(
             type = registration.type,
             world = registration.world,
             bounds = registration.bounds,
-            spawnPoint = registration.spawn,
+            spawnPoint = registration.spawnPoint,
             status = if (onlinePlayers >= registration.maxPlayers) NetworkSectorStatus.FULL else NetworkSectorStatus.ONLINE,
             onlinePlayers = onlinePlayers,
             maxPlayers = registration.maxPlayers,

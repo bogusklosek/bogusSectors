@@ -91,7 +91,7 @@ class TransferPlayerUseCase(
             reserved
         }
         // handleAsync: returnToSource blocks on MongoDB, and the proxy answer completes on the Netty I/O thread.
-        return proxy.request(ProxyMovePlayerRequest(uuid = playerId, server = target.value)).handleAsync({ response, failure ->
+        return proxy.request(ProxyMovePlayerRequest(uuid = playerId, sector = target.value)).handleAsync({ response, failure ->
             val cause = failure?.let { (it as? CompletionException)?.cause ?: it }
             // The proxy may still move the player, so the transfer stays and lets the target take them until it expires.
             if (cause is RequestTimeoutException || cause is ConnectionClosedException) {

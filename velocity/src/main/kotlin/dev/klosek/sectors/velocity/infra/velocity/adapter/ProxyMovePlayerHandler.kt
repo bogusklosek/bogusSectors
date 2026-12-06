@@ -18,7 +18,7 @@ class ProxyMovePlayerHandler(private val proxy: ProxyServer) :
     ): CompletableFuture<ProxyMovePlayerResponse> {
         val player = proxy.getPlayer(request.uuid).orElse(null)
             ?: return refused(TransferRefusedReason.PLAYER_OFFLINE)
-        val server = proxy.getServer(request.server).orElse(null)
+        val server = proxy.getServer(request.sector).orElse(null)
             ?: return refused(TransferRefusedReason.UNKNOWN_SECTOR)
         if (player.currentServer.map { it.server }.orElse(null) == server) {
             return refused(TransferRefusedReason.ALREADY_IN_SECTOR)

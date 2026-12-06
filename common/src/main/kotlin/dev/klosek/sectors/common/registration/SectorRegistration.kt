@@ -18,7 +18,7 @@ data class SectorRegisterRequest(
     val world: WorldType,
     val bounds: SectorBounds,
     val borderTriggerDistance: Double,
-    val spawn: SpawnPoint,
+    val spawnPoint: SpawnPoint,
     val maxPlayers: Int,
 ) : Request<SectorRegisterResponse>
 

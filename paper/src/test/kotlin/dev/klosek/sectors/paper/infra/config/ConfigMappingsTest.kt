@@ -89,7 +89,7 @@ class ConfigMappingsTest {
 
         val request = sector.toRegisterRequest(World.Environment.NORMAL)
 
-        assertEquals(expected = SpawnPoint(x = 11, y = 64, z = 2, yaw = 90, pitch = -10), actual = request.spawn)
+        assertEquals(expected = SpawnPoint(x = 11, y = 64, z = 2, yaw = 90, pitch = -10), actual = request.spawnPoint)
     }
 
     @Test

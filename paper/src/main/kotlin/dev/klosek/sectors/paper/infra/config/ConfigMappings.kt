@@ -61,7 +61,7 @@ fun SectorSettings.toRegisterRequest(environment: World.Environment): SectorRegi
             maxZ = maxZ,
         ),
         borderTriggerDistance = borderTriggerDistance,
-        spawn = SpawnPoint(
+        spawnPoint = SpawnPoint(
             x = spawn.x.roundToInt(),
             y = spawn.y.roundToInt(),
             z = spawn.z.roundToInt(),

@@ -70,7 +70,7 @@ class SectorsProtocolTest {
                 world = WorldType.OVERWORLD,
                 bounds = SectorBounds(minX = -100, minZ = -100, maxX = 100, maxZ = 100),
                 borderTriggerDistance = 3.0,
-                spawn = SpawnPoint(x = 0, y = 64, z = 0, yaw = 0, pitch = 0),
+                spawnPoint = SpawnPoint(x = 0, y = 64, z = 0, yaw = 0, pitch = 0),
                 maxPlayers = 100,
             ),
         )
@@ -201,7 +201,7 @@ class SectorsProtocolTest {
     fun proxyMovePlayerRequestAndResponseRoundTrip() {
         val type = catalogRequest<ProxyMovePlayerRequest, ProxyMovePlayerResponse>()
 
-        assertRoundTrip(type.requestSerializer, ProxyMovePlayerRequest(uuid = UUID(0L, 1L), server = "world"))
+        assertRoundTrip(type.requestSerializer, ProxyMovePlayerRequest(uuid = UUID(0L, 1L), sector = "world"))
         assertRoundTrip(type.responseSerializer, ProxyMovePlayerResponse(refusedReason = null))
         assertRoundTrip(
             type.responseSerializer,

@@ -58,7 +58,7 @@ private fun SectorRegisterRequest.toDescriptor(): SectorDescriptor =
         world = world,
         bounds = bounds,
         borderTriggerDistance = borderTriggerDistance,
-        spawn = spawn,
+        spawn = spawnPoint,
         maxPlayers = maxPlayers,
     )
 
