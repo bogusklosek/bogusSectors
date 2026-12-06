@@ -1,5 +1,6 @@
 package dev.klosek.sectors.backend.infra.persistence.adapter
 
+import dev.klosek.sectors.backend.domain.repository.ClientGateway
 import dev.klosek.sectors.backend.domain.repository.FakeGateway
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
@@ -41,6 +42,21 @@ class ProxyRepositoryImplTest {
     }
 
     @Test
+    fun `saving another wrapper of the current proxy returns null`() {
+        repository.save(ConnectionWrapper(connection = 1))
+
+        assertThat(repository.save(ConnectionWrapper(connection = 1))).isNull()
+    }
+
+    @Test
+    fun `remove matches an equal wrapper of the proxy connection`() {
+        repository.save(ConnectionWrapper(connection = 1))
+
+        assertThat(repository.remove(ConnectionWrapper(connection = 1))).isTrue()
+        assertThat(repository.find()).isNull()
+    }
+
+    @Test
     fun `find is null at start`() {
         assertThat(repository.find()).isNull()
     }
@@ -61,4 +77,11 @@ class ProxyRepositoryImplTest {
 
         assertThat(repository.find()).isNull()
     }
+}
+
+// Another wrapper of one connection: equal to the first, but a different instance.
+private class ConnectionWrapper(private val connection: Int) : ClientGateway by FakeGateway(serial = connection) {
+    override fun equals(other: Any?): Boolean = other is ConnectionWrapper && other.connection == connection
+
+    override fun hashCode(): Int = connection
 }

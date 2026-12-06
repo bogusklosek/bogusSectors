@@ -8,9 +8,15 @@ class ProxyRepositoryImpl : ProxyRepository {
     private val proxy = AtomicReference<ClientGateway?>(null)
 
     override fun save(gateway: ClientGateway): ClientGateway? =
-        proxy.getAndSet(gateway)?.takeIf { previous -> previous !== gateway }
+        proxy.getAndSet(gateway)?.takeIf { previous -> previous != gateway }
 
     override fun find(): ClientGateway? = proxy.get()
 
-    override fun remove(gateway: ClientGateway): Boolean = proxy.compareAndSet(gateway, null)
+    override fun remove(gateway: ClientGateway): Boolean {
+        while (true) {
+            val current = proxy.get()
+            if (current != gateway) return false
+            if (proxy.compareAndSet(current, null)) return true
+        }
+    }
 }
