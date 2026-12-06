@@ -436,7 +436,7 @@ internal class ConnectionHandler(
             return
         }
         val binding = handlers.requestBinding(typeId)
-        if (binding == null) {
+        if (binding == null || binding.isRegistration) {
             enqueue(errorFrame(requestId = requestId, code = ErrorCode.UNKNOWN_TYPE, message = "unknown request type", closesConnection = false))
             return
         }

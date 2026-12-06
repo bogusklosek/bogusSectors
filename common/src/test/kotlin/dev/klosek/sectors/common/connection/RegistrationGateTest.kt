@@ -3,6 +3,7 @@ package dev.klosek.sectors.common.connection
 import dev.klosek.sectors.common.protocol.ErrorCode
 import dev.klosek.sectors.common.protocol.PROTOCOL_VERSION
 import dev.klosek.sectors.common.registration.ProxyRegisterRequest
+import dev.klosek.sectors.common.registration.ProxyRegisterResponse
 import io.netty.buffer.ByteBuf
 import kotlin.test.AfterTest
 import kotlin.test.Test
@@ -12,7 +13,9 @@ import kotlin.test.assertIs
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
+import java.util.concurrent.CompletableFuture
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
 
 class RegistrationGateTest {
     private val pairs = mutableListOf<ConnectionPair>()
@@ -108,6 +111,26 @@ class RegistrationGateTest {
 
         assertEquals(expected = ErrorCode.UNKNOWN_TYPE, actual = assertIs<RemoteException>(failureOf(response)).code)
         assertFalse(pair.server.channel.isActive)
+    }
+
+    @Test
+    fun registrationSentAsARequestFailsWithUnknownTypeAndDoesNotRunTheHandlerAgain() {
+        val registrations = AtomicInteger()
+        val handlers = PacketHandlers.Builder(testCatalog())
+            .onRequest(ProxyRegisterRequest::class) { _, _ ->
+                registrations.incrementAndGet()
+                CompletableFuture.completedFuture(ProxyRegisterResponse(accepted = true))
+            }
+            .build()
+        val pair = pair(serverHandlers = handlers)
+        pair.register()
+
+        val response = pair.client.connection.request(ProxyRegisterRequest)
+        pair.settle()
+
+        assertEquals(expected = ErrorCode.UNKNOWN_TYPE, actual = assertIs<RemoteException>(failureOf(response)).code)
+        assertEquals(expected = 1, actual = registrations.get())
+        assertTrue(pair.server.connection.isOpen)
     }
 
     @Test
