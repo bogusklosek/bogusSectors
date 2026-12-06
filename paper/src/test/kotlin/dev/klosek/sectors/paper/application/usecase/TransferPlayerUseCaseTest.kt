@@ -13,7 +13,6 @@ import dev.klosek.sectors.common.transfer.TransferResult
 import dev.klosek.sectors.common.types.BinaryData
 import dev.klosek.sectors.paper.application.service.PlayerStateSaves
 import dev.klosek.sectors.paper.application.service.TransferringPlayers
-import dev.klosek.sectors.paper.domain.exception.PlayerStateCaptureCancelledException
 import dev.klosek.sectors.paper.domain.exception.TransferNotSentException
 import dev.klosek.sectors.paper.domain.repository.DepartureGateway
 import dev.klosek.sectors.paper.domain.repository.PlayerStateGateway
@@ -122,17 +121,6 @@ class TransferPlayerUseCaseTest {
     }
 
     @Test
-    fun cancelledCaptureEndsAsCancelledAndReleasesThePlayer() {
-        val useCase = useCase(playerStates = FakePlayerStates(captureFailure = PlayerStateCaptureCancelledException(playerId)))
-
-        val result = useCase(playerId = playerId, from = from, to = to)
-
-        assertEquals(expected = TransferResult.Cancelled(TransferCancelledReason.EVENT_CANCELLED), actual = result.join())
-        assertFalse(transferringPlayers.isTransferring(playerId))
-        assertEquals(expected = 0, actual = transferEntities.detaches)
-    }
-
-    @Test
     fun cancelledDepartureEndsAsCancelledWithoutCapturingTheState() {
         val playerStates = FakePlayerStates()
         val useCase = useCase(playerStates = playerStates, departures = FakeDepartures(allowed = false))
@@ -162,12 +150,11 @@ class TransferPlayerUseCaseTest {
             serverThread = Executor { it.run() },
         )
 
-    private class FakePlayerStates(private val captureFailure: RuntimeException? = null) : PlayerStateGateway {
+    private class FakePlayerStates : PlayerStateGateway {
         var captures = 0
 
         override fun capture(playerId: UUID): PlayerState {
             captures++
-            if (captureFailure != null) throw captureFailure
             return playerStateOf(uuid = playerId)
         }
 

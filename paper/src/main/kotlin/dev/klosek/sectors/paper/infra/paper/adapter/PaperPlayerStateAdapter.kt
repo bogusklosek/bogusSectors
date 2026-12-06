@@ -4,10 +4,7 @@ import dev.klosek.sectors.common.sector.*
 import dev.klosek.sectors.common.types.BinaryData
 import dev.klosek.sectors.paper.application.service.PlayerDataStore
 import dev.klosek.sectors.paper.domain.repository.PlayerStateGateway
-import dev.klosek.sectors.paper.infra.paper.event.PlayerStateApplyEvent
-import dev.klosek.sectors.paper.infra.paper.event.PlayerStateCaptureEvent
 import dev.klosek.sectors.paper.domain.exception.PlayerNotOnlineException
-import dev.klosek.sectors.paper.domain.exception.PlayerStateCaptureCancelledException
 import io.papermc.paper.datacomponent.DataComponentTypes
 import net.kyori.adventure.key.Key
 import org.bukkit.GameMode
@@ -34,24 +31,10 @@ class PaperPlayerStateAdapter(
     private val playerData: PlayerDataStore,
 ) : PlayerStateGateway {
 
-    override fun capture(playerId: UUID): PlayerState {
-        val player = onlinePlayer(playerId)
-
-        val event = PlayerStateCaptureEvent(player, readState(player))
-        if (plugin.isEnabled) plugin.server.pluginManager.callEvent(event)
-        if (event.isCancelled) throw PlayerStateCaptureCancelledException(playerId)
-
-        return event.state
-    }
+    override fun capture(playerId: UUID): PlayerState = readState(onlinePlayer(playerId))
 
     override fun apply(state: PlayerState) {
-        val player = onlinePlayer(state.uuid)
-
-        val event = PlayerStateApplyEvent(player, state)
-        if (plugin.isEnabled) plugin.server.pluginManager.callEvent(event)
-        if (event.isCancelled) return
-
-        writeState(player, event.state)
+        writeState(onlinePlayer(state.uuid), state)
     }
 
     private fun onlinePlayer(playerId: UUID): Player {

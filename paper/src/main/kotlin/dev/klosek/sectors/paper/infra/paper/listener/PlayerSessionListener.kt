@@ -100,7 +100,6 @@ class PlayerSessionListener(
         val player = event.player
         val response = joinResponses.remove(player.uniqueId)
         val state = response?.state
-        // Before the state, so the listeners of its apply event can read the data as well.
         playerData.load(playerId = player.uniqueId, stored = state?.extensions.orEmpty())
         try {
             if (state != null) synchronizePlayerState(state)
@@ -143,7 +142,6 @@ class PlayerSessionListener(
 
     /** Saves the loaded players whose id falls into [slot] of [slots], so every player is saved once per [slots] calls. */
     fun autosave(slot: Int, slots: Int): Unit {
-        // A copy, because a plugin listening to the capture may kick the player and so change loadedPlayers.
         val due = loadedPlayers.filter { Math.floorMod(it.hashCode(), slots) == slot && !transferringPlayers.isTransferring(it) }
         due.forEach { save(playerId = it, rejectionExpected = false) }
     }

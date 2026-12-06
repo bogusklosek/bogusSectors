@@ -9,7 +9,6 @@ import dev.klosek.sectors.common.transfer.TransferRefusedReason
 import dev.klosek.sectors.common.transfer.TransferResult
 import dev.klosek.sectors.paper.application.service.PlayerStateSaves
 import dev.klosek.sectors.paper.application.service.TransferringPlayers
-import dev.klosek.sectors.paper.domain.exception.PlayerStateCaptureCancelledException
 import dev.klosek.sectors.paper.domain.exception.PlayerStateException
 import dev.klosek.sectors.paper.domain.exception.TransferNotSentException
 import dev.klosek.sectors.paper.domain.repository.DepartureGateway
@@ -40,9 +39,9 @@ class TransferPlayerUseCase(
      * The player counts as transferring from the capture on. A refusal or an unsent request releases them and puts the
      * entities back. An accepted transfer or an unknown outcome keeps them locked until they quit, because the proxy may move
      * them at any moment. While the backend is unreachable it fails with [TransferNotSentException] without capturing the
-     * state. A departure or capture cancelled by an event listener completes with [TransferCancelledReason.EVENT_CANCELLED].
+     * state. A departure cancelled by an event listener completes with [TransferCancelledReason.EVENT_CANCELLED].
      *
-     * @throws PlayerStateException when the state cannot be captured for another reason.
+     * @throws PlayerStateException when the state cannot be captured.
      */
     operator fun invoke(
         playerId: UUID,
@@ -67,8 +66,6 @@ class TransferPlayerUseCase(
         val (state, entities) = try {
             if (!departures.allowDeparture(playerId = playerId, cause = cause)) return cancelled(playerId)
             playerStates.capture(playerId) to transferEntities.detach(playerId)
-        } catch (exception: PlayerStateCaptureCancelledException) {
-            return cancelled(playerId)
         } catch (exception: RuntimeException) {
             transferringPlayers.release(playerId)
             throw exception
