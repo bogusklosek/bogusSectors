@@ -27,6 +27,7 @@ class PlayerStateDocument(
     val respawnPoint: RespawnPointDocument?,
     val seenCredits: Boolean?,
     val extensions: List<ExtensionDocument>?,
+    val progress: ProgressDocument?,
 )
 
 data class EffectDocument(
@@ -42,6 +43,12 @@ data class AttributeDocument(val key: String, val value: Double)
 
 // Plain class for the same reason as PlayerStateDocument. A list, not a map, because Mongo field names cannot hold every key.
 class ExtensionDocument(val key: String, val data: ByteArray)
+
+data class ProgressDocument(val advancements: List<AdvancementDocument>, val statistics: List<StatisticDocument>)
+
+data class AdvancementDocument(val key: String, val awardedCriteria: List<String>)
+
+data class StatisticDocument(val statistic: String, val qualifier: String?, val value: Int)
 
 data class ItemCooldownDocument(val type: String, val remainingTicks: Int)
 

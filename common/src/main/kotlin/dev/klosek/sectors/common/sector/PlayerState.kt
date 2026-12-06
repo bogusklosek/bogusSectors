@@ -32,6 +32,8 @@ data class PlayerState(
     val seenCredits: Boolean = false,
     /** Data other plugins attach to the player, by namespaced key; the network stores and carries it without reading it. */
     val extensions: Map<String, BinaryData> = emptyMap(),
+    /** Null for a state saved before progress was synced; applying it then keeps the player's progress on this sector. */
+    val progress: SectorPlayerProgress? = null,
 )
 
 @Serializable
@@ -97,6 +99,27 @@ data class SectorPlayerEffect(
     val ambient: Boolean,
     val particles: Boolean,
     val icon: Boolean,
+)
+
+@Serializable
+data class SectorPlayerProgress(
+    val advancements: List<SectorPlayerAdvancement> = emptyList(),
+    val statistics: List<SectorPlayerStatistic> = emptyList(),
+)
+
+/** The criteria of one advancement that a player has been awarded; [key] is the namespaced key of the advancement. */
+@Serializable
+data class SectorPlayerAdvancement(
+    val key: String,
+    val awardedCriteria: List<String>,
+)
+
+/** A non-zero statistic; [qualifier] is the namespaced key of the block, item or entity type of a statistic that needs one. */
+@Serializable
+data class SectorPlayerStatistic(
+    val statistic: String,
+    val qualifier: String? = null,
+    val value: Int,
 )
 
 /** A respawn point; the sector holding it is the one of [world] whose bounds contain [x] and [z]. */

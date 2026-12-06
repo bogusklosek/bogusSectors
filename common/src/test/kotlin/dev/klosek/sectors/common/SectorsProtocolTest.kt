@@ -22,6 +22,9 @@ import dev.klosek.sectors.common.sector.SectorHeartbeat
 import dev.klosek.sectors.common.sector.SectorInfo
 import dev.klosek.sectors.common.sector.SectorListRequest
 import dev.klosek.sectors.common.sector.SectorListResponse
+import dev.klosek.sectors.common.sector.SectorPlayerAdvancement
+import dev.klosek.sectors.common.sector.SectorPlayerProgress
+import dev.klosek.sectors.common.sector.SectorPlayerStatistic
 import dev.klosek.sectors.common.sector.SectorRespawnPoint
 import dev.klosek.sectors.common.sector.SectorStatus
 import dev.klosek.sectors.common.sector.SectorType
@@ -142,6 +145,22 @@ class SectorsProtocolTest {
 
         assertRoundTrip(type.requestSerializer, PlayerStateSaveRequest(state = playerStateOf()))
         assertRoundTrip(type.responseSerializer, PlayerStateSaveResponse(saved = true))
+    }
+
+    @Test
+    fun playerStateKeepsMissingEmptyAndFilledProgressApart() {
+        val type = catalogRequest<PlayerStateSaveRequest, PlayerStateSaveResponse>()
+        val filled = SectorPlayerProgress(
+            advancements = listOf(SectorPlayerAdvancement(key = "minecraft:recipes/misc/stick", awardedCriteria = listOf("has_the_recipe", "has_planks"))),
+            statistics = listOf(
+                SectorPlayerStatistic(statistic = "minecraft:deaths", value = 3),
+                SectorPlayerStatistic(statistic = "minecraft:craft_item", qualifier = "minecraft:stick", value = Int.MAX_VALUE),
+            ),
+        )
+
+        for (progress in listOf(null, SectorPlayerProgress(), filled)) {
+            assertRoundTrip(type.requestSerializer, PlayerStateSaveRequest(state = playerStateOf().copy(progress = progress)))
+        }
     }
 
     @Test

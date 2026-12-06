@@ -3,12 +3,15 @@ package dev.klosek.sectors.backend.infra.persistence.adapter
 import dev.klosek.sectors.backend.domain.exception.StateStorageException
 import dev.klosek.sectors.backend.domain.repository.StateRepository
 import dev.klosek.sectors.backend.infra.persistence.document.PlayerStateDocument
+import dev.klosek.sectors.backend.infra.persistence.mapper.toDocument
 import dev.klosek.sectors.backend.infra.persistence.repository.StateMongoRepository
+import dev.klosek.sectors.common.sector.SectorPlayerProgress
 import dev.klosek.sectors.common.sector.SectorRespawnPoint
 import dev.klosek.sectors.common.sector.WorldType
 import dev.klosek.sectors.common.sector.playerStateOf
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatThrownBy
+import org.bson.Document
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.autoconfigure.AutoConfigurationPackage
@@ -63,6 +66,25 @@ class StateRepositoryImplTest {
         states.save(newer)
 
         assertThat(states.findById(uuid)).isEqualTo(newer)
+    }
+
+    @Test
+    fun `a state saved before progress was synced loads without progress`() {
+        val uuid = UUID.randomUUID()
+        val stored = Document()
+        mongo.converter.write(playerStateOf(uuid = uuid).toDocument(), stored)
+        stored.remove("progress")
+        mongo.getCollection("player_states").insertOne(stored)
+
+        assertThat(states.findById(uuid)).isEqualTo(playerStateOf(uuid = uuid).copy(progress = null))
+    }
+
+    @Test
+    fun `an empty progress stays empty`() {
+        val state = playerStateOf(uuid = UUID.randomUUID()).copy(progress = SectorPlayerProgress())
+        states.save(state)
+
+        assertThat(states.findById(state.uuid)).isEqualTo(state)
     }
 
     @Test

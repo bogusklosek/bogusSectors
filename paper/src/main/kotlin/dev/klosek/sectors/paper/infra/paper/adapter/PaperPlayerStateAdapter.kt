@@ -4,6 +4,7 @@ import dev.klosek.sectors.common.sector.*
 import dev.klosek.sectors.common.types.BinaryData
 import dev.klosek.sectors.paper.application.service.PlayerDataStore
 import dev.klosek.sectors.paper.domain.repository.PlayerStateGateway
+import dev.klosek.sectors.paper.infra.paper.listener.AdvancementAnnouncementListener
 import dev.klosek.sectors.paper.domain.exception.PlayerNotOnlineException
 import io.papermc.paper.datacomponent.DataComponentTypes
 import net.kyori.adventure.key.Key
@@ -29,6 +30,7 @@ class PaperPlayerStateAdapter(
     private val bounds: SectorBounds,
     private val remoteRespawnPoints: RemoteRespawnPoints,
     private val playerData: PlayerDataStore,
+    private val advancementAnnouncements: AdvancementAnnouncementListener,
 ) : PlayerStateGateway {
 
     override fun capture(playerId: UUID): PlayerState = readState(onlinePlayer(playerId))
@@ -118,6 +120,10 @@ class PaperPlayerStateAdapter(
             respawnPoint = captureRespawnPoint(player),
             seenCredits = player.hasSeenWinScreen(),
             extensions = playerData.capture(player.uniqueId),
+            progress = SectorPlayerProgress(
+                advancements = captureAdvancements(player),
+                statistics = captureStatistics(player),
+            ),
         )
     }
 
@@ -145,6 +151,9 @@ class PaperPlayerStateAdapter(
             "Invalid held slot: ${state.heldSlot}"
         }
 
+        // First, so the inventory and experience applied below replace any reward the awarded advancements give.
+        state.progress?.let { applyAdvancements(player, it.advancements) }
+
         player.gameMode = GameMode.valueOf(state.gameMode.name)
 
         clearCooldowns(player)
@@ -168,6 +177,9 @@ class PaperPlayerStateAdapter(
 
         applyMovement(player, state.movement)
         applyRespawnPoint(player = player, point = state.respawnPoint)
+
+        // Last, because a death on apply would count in DEATHS and reset TIME_SINCE_DEATH.
+        state.progress?.let { applyStatistics(player, it.statistics) }
     }
 
     private fun captureEffects(
@@ -388,6 +400,72 @@ class PaperPlayerStateAdapter(
         }
     }
 
+    private fun captureAdvancements(player: Player): List<SectorPlayerAdvancement> {
+        return plugin.server.advancementIterator().asSequence().mapNotNull { advancement ->
+            val awarded = player.getAdvancementProgress(advancement).awardedCriteria
+
+            if (awarded.isEmpty()) {
+                return@mapNotNull null
+            }
+
+            SectorPlayerAdvancement(
+                key = advancement.key.toString(),
+                awardedCriteria = awarded.toList(),
+            )
+        }.toList()
+    }
+
+    // Awards what the state has and the player lacks, and revokes the rest; an advancement the server does not know is skipped.
+    private fun applyAdvancements(
+        player: Player,
+        advancements: List<SectorPlayerAdvancement>,
+    ) {
+        val stored = advancements.associate { it.key to it.awardedCriteria.toSet() }
+
+        advancementAnnouncements.withoutAnnouncements(player) {
+            plugin.server.advancementIterator().forEach { advancement ->
+                val progress = player.getAdvancementProgress(advancement)
+                val wanted = stored[advancement.key.toString()].orEmpty()
+                val current = progress.awardedCriteria.toSet()
+
+                (wanted - current).forEach { progress.awardCriteria(it) }
+                (current - wanted).forEach { progress.revokeCriteria(it) }
+            }
+        }
+    }
+
+    private fun captureStatistics(player: Player): List<SectorPlayerStatistic> {
+        return STATISTIC_SLOTS.mapNotNull { slot ->
+            val value = slot.read(player)
+
+            if (value == 0) {
+                return@mapNotNull null
+            }
+
+            SectorPlayerStatistic(
+                statistic = slot.key.statistic,
+                qualifier = slot.key.qualifier,
+                value = value,
+            )
+        }
+    }
+
+    // A statistic the state lacks is set to 0, and one the server does not know is never visited.
+    private fun applyStatistics(
+        player: Player,
+        statistics: List<SectorPlayerStatistic>,
+    ) {
+        val stored = statistics.associate { StatisticKey(statistic = it.statistic, qualifier = it.qualifier) to it.value }
+
+        STATISTIC_SLOTS.forEach { slot ->
+            val value = (stored[slot.key] ?: 0).coerceAtLeast(0)
+
+            if (slot.read(player) != value) {
+                slot.write(player, value)
+            }
+        }
+    }
+
     private companion object {
 
         // Keys built once, so a capture does not parse about 1500 strings.
@@ -398,5 +476,7 @@ class PaperPlayerStateAdapter(
                 .map<Material, Key> { it.key }
                 .toList()
         }
+
+        val STATISTIC_SLOTS: List<StatisticSlot> by lazy { StatisticSlot.all() }
     }
 }

@@ -1,5 +1,6 @@
 package dev.klosek.sectors.backend.infra.persistence.mapper
 
+import dev.klosek.sectors.backend.infra.persistence.document.AdvancementDocument
 import dev.klosek.sectors.backend.infra.persistence.document.AirDocument
 import dev.klosek.sectors.backend.infra.persistence.document.AttributeDocument
 import dev.klosek.sectors.backend.infra.persistence.document.EffectDocument
@@ -10,9 +11,12 @@ import dev.klosek.sectors.backend.infra.persistence.document.HungerDocument
 import dev.klosek.sectors.backend.infra.persistence.document.ItemCooldownDocument
 import dev.klosek.sectors.backend.infra.persistence.document.MovementDocument
 import dev.klosek.sectors.backend.infra.persistence.document.PlayerStateDocument
+import dev.klosek.sectors.backend.infra.persistence.document.ProgressDocument
 import dev.klosek.sectors.backend.infra.persistence.document.RespawnPointDocument
+import dev.klosek.sectors.backend.infra.persistence.document.StatisticDocument
 import dev.klosek.sectors.backend.infra.persistence.document.VelocityDocument
 import dev.klosek.sectors.common.sector.PlayerState
+import dev.klosek.sectors.common.sector.SectorPlayerAdvancement
 import dev.klosek.sectors.common.sector.SectorPlayerAir
 import dev.klosek.sectors.common.sector.SectorPlayerEffect
 import dev.klosek.sectors.common.sector.SectorPlayerExperience
@@ -21,6 +25,8 @@ import dev.klosek.sectors.common.sector.SectorPlayerHealth
 import dev.klosek.sectors.common.sector.SectorPlayerHunger
 import dev.klosek.sectors.common.sector.SectorPlayerItemCooldown
 import dev.klosek.sectors.common.sector.SectorPlayerMovement
+import dev.klosek.sectors.common.sector.SectorPlayerProgress
+import dev.klosek.sectors.common.sector.SectorPlayerStatistic
 import dev.klosek.sectors.common.sector.SectorPlayerVelocity
 import dev.klosek.sectors.common.sector.SectorRespawnPoint
 import dev.klosek.sectors.common.sector.WorldType
@@ -48,6 +54,7 @@ fun PlayerState.toDocument(): PlayerStateDocument =
         respawnPoint = respawnPoint?.toDocument(),
         seenCredits = seenCredits,
         extensions = extensions.map { (key, data) -> ExtensionDocument(key = key, data = data.value) },
+        progress = progress?.toDocument(),
     )
 
 fun PlayerStateDocument.toPlayerState(): PlayerState =
@@ -73,6 +80,8 @@ fun PlayerStateDocument.toPlayerState(): PlayerState =
         seenCredits = seenCredits == true,
         // Null in documents saved before plugins could attach data.
         extensions = extensions.orEmpty().associate { extension -> extension.key to BinaryData(extension.data) },
+        // Null in documents saved before progress was synced, which must stay null: an empty progress would wipe the player's local one.
+        progress = progress?.toModel(),
     )
 
 private fun SectorPlayerEffect.toDocument(): EffectDocument =
@@ -94,6 +103,30 @@ private fun EffectDocument.toModel(): SectorPlayerEffect =
         particles = particles,
         icon = icon,
     )
+
+private fun SectorPlayerProgress.toDocument(): ProgressDocument =
+    ProgressDocument(
+        advancements = advancements.map { advancement -> advancement.toDocument() },
+        statistics = statistics.map { statistic -> statistic.toDocument() },
+    )
+
+private fun ProgressDocument.toModel(): SectorPlayerProgress =
+    SectorPlayerProgress(
+        advancements = advancements.map { advancement -> advancement.toModel() },
+        statistics = statistics.map { statistic -> statistic.toModel() },
+    )
+
+private fun SectorPlayerAdvancement.toDocument(): AdvancementDocument =
+    AdvancementDocument(key = key, awardedCriteria = awardedCriteria)
+
+private fun AdvancementDocument.toModel(): SectorPlayerAdvancement =
+    SectorPlayerAdvancement(key = key, awardedCriteria = awardedCriteria)
+
+private fun SectorPlayerStatistic.toDocument(): StatisticDocument =
+    StatisticDocument(statistic = statistic, qualifier = qualifier, value = value)
+
+private fun StatisticDocument.toModel(): SectorPlayerStatistic =
+    SectorPlayerStatistic(statistic = statistic, qualifier = qualifier, value = value)
 
 private fun SectorPlayerItemCooldown.toDocument(): ItemCooldownDocument =
     ItemCooldownDocument(type = type, remainingTicks = remainingTicks)

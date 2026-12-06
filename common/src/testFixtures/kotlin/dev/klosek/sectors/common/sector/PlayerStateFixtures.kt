@@ -48,4 +48,15 @@ fun playerStateOf(uuid: UUID = UUID(0L, 1L), lastSector: String = "spawn"): Play
         fireTicks = 0,
         freezeTicks = 0,
         extensions = mapOf("example:rank" to BinaryData(byteArrayOf(10, 3, 118, 105, 112))),
+        progress = SectorPlayerProgress(
+            advancements = listOf(
+                SectorPlayerAdvancement(key = "minecraft:story/mine_stone", awardedCriteria = listOf("get_stone")),
+                SectorPlayerAdvancement(key = "minecraft:adventure/kill_all_mobs", awardedCriteria = listOf("minecraft:zombie", "minecraft:creeper")),
+            ),
+            statistics = listOf(
+                SectorPlayerStatistic(statistic = "minecraft:jump", value = 42),
+                SectorPlayerStatistic(statistic = "minecraft:mine_block", qualifier = "minecraft:stone", value = 310),
+                SectorPlayerStatistic(statistic = "minecraft:kill_entity", qualifier = "minecraft:zombie", value = 7),
+            ),
+        ),
     )

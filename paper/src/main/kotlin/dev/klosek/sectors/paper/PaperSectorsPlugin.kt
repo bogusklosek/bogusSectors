@@ -41,6 +41,7 @@ import dev.klosek.sectors.paper.infra.paper.adapter.RemoteRespawnPoints
 import dev.klosek.sectors.paper.infra.paper.command.CommandRegistrar
 import dev.klosek.sectors.paper.infra.paper.command.SectorStatsCommand
 import dev.klosek.sectors.paper.infra.paper.gui.SectorStatsGui
+import dev.klosek.sectors.paper.infra.paper.listener.AdvancementAnnouncementListener
 import dev.klosek.sectors.paper.infra.paper.listener.BorderWarningListener
 import dev.klosek.sectors.paper.infra.paper.listener.PlayerMoveListener
 import dev.klosek.sectors.paper.infra.paper.listener.PlayerRespawnListener
@@ -95,6 +96,8 @@ class PaperSectorsPlugin : JavaPlugin() {
         val remoteRespawnPoints = RemoteRespawnPoints(this)
         val playerData = PlayerDataStore()
         val arrivals = PaperArrivals(logger)
+        val advancementAnnouncements = AdvancementAnnouncementListener()
+        server.pluginManager.registerEvents(advancementAnnouncements, this)
         val playerStates = PaperPlayerStateAdapter(
             plugin = this,
             sectorId = config.sector.id,
@@ -103,6 +106,7 @@ class PaperSectorsPlugin : JavaPlugin() {
             bounds = registration.bounds,
             remoteRespawnPoints = remoteRespawnPoints,
             playerData = playerData,
+            advancementAnnouncements = advancementAnnouncements,
         )
         val transferEntities = PaperTransferEntityAdapter(server)
         val transferringPlayers = TransferringPlayers()
