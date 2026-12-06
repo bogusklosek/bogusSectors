@@ -17,8 +17,6 @@ import kotlin.time.Duration
 
 private val SSL_PROVIDER = SslProvider.JDK
 private val TRANSPORT = TransportType.AUTO
-// Must match the backend's sectors.server.max-frame-bytes; a player state has to fit in one frame.
-private const val MAX_FRAME_BYTES = 8 * 1024 * 1024
 private const val HANDLER_THREADS = 1
 internal const val MILLISECONDS_PER_TICK = 50L
 
@@ -33,7 +31,6 @@ fun ServerSettings.toBackendClientSettings(dataFolder: Path): BackendClientSetti
         ),
         sslProvider = SSL_PROVIDER,
         transport = TRANSPORT,
-        maxFrameBytes = MAX_FRAME_BYTES,
         connectTimeout = connectTimeout,
         handshakeTimeout = handshakeTimeout,
         requestTimeout = requestTimeout,

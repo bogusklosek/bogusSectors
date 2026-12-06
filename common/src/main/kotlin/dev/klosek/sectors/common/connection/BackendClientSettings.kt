@@ -1,5 +1,6 @@
 package dev.klosek.sectors.common.connection
 
+import dev.klosek.sectors.common.protocol.MAX_FRAME_BYTES
 import io.netty.handler.ssl.SslProvider
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
@@ -10,7 +11,7 @@ data class BackendClientSettings(
     val tls: TlsSettings,
     val sslProvider: SslProvider,
     val transport: TransportType,
-    val maxFrameBytes: Int,
+    val maxFrameBytes: Int = MAX_FRAME_BYTES,
     val connectTimeout: Duration,
     val handshakeTimeout: Duration,
     val requestTimeout: Duration,

@@ -1,5 +1,6 @@
 package dev.klosek.sectors.common.connection
 
+import dev.klosek.sectors.common.protocol.MAX_FRAME_BYTES
 import io.netty.handler.ssl.SslProvider
 import kotlin.time.Duration
 
@@ -9,7 +10,7 @@ data class PacketServerSettings(
     val tls: TlsSettings,
     val sslProvider: SslProvider,
     val transport: TransportType,
-    val maxFrameBytes: Int,
+    val maxFrameBytes: Int = MAX_FRAME_BYTES,
     val handshakeTimeout: Duration,
     val registrationTimeout: Duration,
     val readIdleTimeout: Duration,
