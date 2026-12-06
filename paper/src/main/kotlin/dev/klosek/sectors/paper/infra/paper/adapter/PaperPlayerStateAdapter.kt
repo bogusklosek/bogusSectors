@@ -6,6 +6,7 @@ import dev.klosek.sectors.paper.application.service.PlayerDataStore
 import dev.klosek.sectors.paper.domain.repository.PlayerStateGateway
 import dev.klosek.sectors.paper.infra.paper.listener.AdvancementAnnouncementListener
 import dev.klosek.sectors.paper.domain.exception.PlayerNotOnlineException
+import dev.klosek.sectors.paper.infra.paper.listener.SilentDeaths
 import io.papermc.paper.datacomponent.DataComponentTypes
 import net.kyori.adventure.key.Key
 import org.bukkit.GameMode
@@ -31,6 +32,7 @@ class PaperPlayerStateAdapter(
     private val remoteRespawnPoints: RemoteRespawnPoints,
     private val playerData: PlayerDataStore,
     private val advancementAnnouncements: AdvancementAnnouncementListener,
+    private val silentDeaths: SilentDeaths,
 ) : PlayerStateGateway {
 
     override fun capture(playerId: UUID): PlayerState = readState(onlinePlayer(playerId))
@@ -318,10 +320,12 @@ class PaperPlayerStateAdapter(
             "Player ${player.uniqueId} has no max health attribute"
         }.value
 
-        player.health = health.current.coerceIn(
-            minimumValue = 0.0,
-            maximumValue = maximumHealth,
-        )
+        if (health.current <= 0.0) {
+            // Captured while dead: the death is applied silently, so no second death message or drops.
+            if (!player.isDead) silentDeaths.kill(player)
+        } else {
+            player.health = health.current.coerceAtMost(maximumHealth)
+        }
 
         player.absorptionAmount = health.absorption
 

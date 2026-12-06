@@ -47,6 +47,7 @@ import dev.klosek.sectors.paper.infra.paper.listener.PlayerMoveListener
 import dev.klosek.sectors.paper.infra.paper.listener.PlayerRespawnListener
 import dev.klosek.sectors.paper.infra.paper.listener.PlayerSessionListener
 import dev.klosek.sectors.paper.infra.paper.listener.PortalListener
+import dev.klosek.sectors.paper.infra.paper.listener.SilentDeaths
 import dev.klosek.sectors.paper.infra.paper.listener.TransferLockListener
 import dev.klosek.sectors.paper.infra.paper.listener.TransferStarter
 import dev.klosek.sectors.paper.infra.paper.scheduler.PlayerAutosaveTask
@@ -95,6 +96,8 @@ class PaperSectorsPlugin : JavaPlugin() {
         val sectorSpawn = Location(world, spawn.x, spawn.y, spawn.z, spawn.yaw, spawn.pitch)
         val remoteRespawnPoints = RemoteRespawnPoints(this)
         val playerData = PlayerDataStore()
+        val silentDeaths = SilentDeaths()
+        server.pluginManager.registerEvents(silentDeaths, this)
         val arrivals = PaperArrivals(logger)
         val advancementAnnouncements = AdvancementAnnouncementListener()
         server.pluginManager.registerEvents(advancementAnnouncements, this)
@@ -107,6 +110,7 @@ class PaperSectorsPlugin : JavaPlugin() {
             remoteRespawnPoints = remoteRespawnPoints,
             playerData = playerData,
             advancementAnnouncements = advancementAnnouncements,
+            silentDeaths = silentDeaths,
         )
         val transferEntities = PaperTransferEntityAdapter(server)
         val transferringPlayers = TransferringPlayers()
