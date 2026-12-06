@@ -123,6 +123,27 @@ class JoinPlayerUseCaseTest {
     }
 
     @Test
+    fun `a refused transfer refuses a join on its target and stays stored`() {
+        val joiner = register("world-b")
+        val tombstone = Transfer(playerId = playerId, source = SectorId("world-a"), target = SectorId("world-b"), targetLocation = location, createdAtNanos = 0L, refused = true)
+        transfers.create(tombstone)
+
+        assertThat(join(gateway = joiner, playerId = playerId)).isEqualTo(PlayerJoin.Refused)
+        assertThat(transfers.findByPlayer(playerId)).isEqualTo(tombstone)
+    }
+
+    @Test
+    fun `a refused transfer is dropped by a join on another sector, which is accepted without a transfer`() {
+        val joiner = register("world-c")
+        states.save(playerStateOf(uuid = playerId, lastSector = "world-a"))
+        transfers.create(Transfer(playerId = playerId, source = SectorId("world-a"), target = SectorId("world-b"), targetLocation = location, createdAtNanos = 0L, refused = true))
+
+        assertThat(join(gateway = joiner, playerId = playerId))
+            .isEqualTo(PlayerJoin.Accepted(state = playerStateOf(uuid = playerId, lastSector = "world-c"), transfer = null, transferCooldown = Duration.ZERO))
+        assertThat(transfers.findByPlayer(playerId)).isNull()
+    }
+
+    @Test
     fun `a join from a gateway that is not a registered sector is rejected`() {
         assertThatThrownBy { join(gateway = FakeGateway(serial = 1), playerId = playerId) }
             .isInstanceOf(SectorNotRegisteredException::class.java)

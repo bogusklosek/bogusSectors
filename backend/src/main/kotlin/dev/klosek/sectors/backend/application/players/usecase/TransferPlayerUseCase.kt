@@ -71,7 +71,7 @@ class TransferPlayerUseCase(
             if (stored != null && stored.lastSector != source.id.value) return refused(TransferRefusedReason.PLAYER_NOT_FOUND)
             val pending = transfers.findByPlayer(playerId)
             if (pending != null) {
-                if (!pending.isExpiredAt(nowNanos = nanoTime(), timeout = transferTimeout)) {
+                if (!pending.refused && !pending.isExpiredAt(nowNanos = nanoTime(), timeout = transferTimeout)) {
                     return refused(TransferRefusedReason.ALREADY_TRANSFERRING)
                 }
                 transfers.remove(pending)
@@ -90,7 +90,7 @@ class TransferPlayerUseCase(
             check(transfers.create(reserved)) { "player $playerId still has a transfer under its lock" }
             reserved
         }
-        // handleAsync: returnToSource blocks on MongoDB, and the proxy answer completes on the Netty I/O thread.
+        // handleAsync: settleRefusal blocks on MongoDB, and the proxy answer completes on the Netty I/O thread.
         return proxy.request(ProxyMovePlayerRequest(uuid = playerId, sector = target.value)).handleAsync({ response, failure ->
             val cause = failure?.let { (it as? CompletionException)?.cause ?: it }
             // The proxy may still move the player, so the transfer stays and lets the target take them until it expires.
@@ -101,15 +101,22 @@ class TransferPlayerUseCase(
             if (refusal == null) {
                 TransferResult.Accepted
             } else {
-                // The target's join removes the transfer and claims the player before its login ends, so a failed login hands the player back.
-                if (!transfers.remove(transfer) && refusal == TransferRefusedReason.SECTOR_OFFLINE) returnToSource(transfer)
+                settleRefusal(transfer, refusal)
                 TransferResult.Refused(refusal)
             }
         }, executor)
     }
 
-    private fun returnToSource(transfer: Transfer) {
+    private fun settleRefusal(transfer: Transfer, refusal: TransferRefusedReason) {
         locks.lockFor(transfer.playerId).withLock {
+            if (transfers.remove(transfer)) {
+                if (refusal != TransferRefusedReason.ALREADY_IN_SECTOR) {
+                    check(transfers.create(transfer.copy(refused = true))) { "player ${transfer.playerId} still has a transfer under its lock" }
+                }
+                return
+            }
+            // The target's login may have claimed the player already, so the proxy's refusal hands them back.
+            if (refusal == TransferRefusedReason.ALREADY_IN_SECTOR || transfers.findByPlayer(transfer.playerId) != null) return
             val stored = states.findById(transfer.playerId) ?: return
             if (stored.lastSector == transfer.target.value) states.save(stored.copy(lastSector = transfer.source.value))
         }

@@ -16,6 +16,8 @@ data class Transfer(
     val cause: TransferCause = TransferCause.MOVE,
     val entities: TransferEntities = TransferEntities(),
     val arrivalAction: ArrivalAction? = null,
+    /** A refused transfer stays until it expires, so a late join on its target cannot claim a player the proxy left on the source. */
+    val refused: Boolean = false,
 ) {
     fun isExpiredAt(nowNanos: Long, timeout: Duration): Boolean = nowNanos - createdAtNanos >= timeout.toNanos()
 }

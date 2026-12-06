@@ -153,19 +153,29 @@ class TransferPlayerUseCaseTest {
     }
 
     @Test
-    fun `a refusal from the proxy is returned and the transfer is dropped`() {
+    fun `a refusal from the proxy is returned and leaves a refused tombstone on the target`() {
         proxyAnswer = { ProxyMovePlayerResponse(refusedReason = TransferRefusedReason.FULL) }
 
         assertThat(attempt()).isEqualTo(TransferResult.Refused(TransferRefusedReason.FULL))
-        assertThat(transfers.findByPlayer(playerId)).isNull()
+        assertThat(transfers.findByPlayer(playerId)?.refused).isTrue()
     }
 
     @Test
-    fun `a proxy request that was never sent refuses the transfer as proxy offline and drops it`() {
+    fun `a new transfer replaces a refused tombstone`() {
+        proxyAnswer = { ProxyMovePlayerResponse(refusedReason = TransferRefusedReason.FULL) }
+        attempt()
+        proxyAnswer = { ProxyMovePlayerResponse() }
+
+        assertThat(attempt()).isEqualTo(TransferResult.Accepted)
+        assertThat(transfers.findByPlayer(playerId)?.refused).isFalse()
+    }
+
+    @Test
+    fun `a proxy request that was never sent refuses the transfer as proxy offline and leaves a refused tombstone`() {
         proxyAnswer = { throw OverloadedException("over the write watermark") }
 
         assertThat(attempt()).isEqualTo(TransferResult.Refused(TransferRefusedReason.PROXY_OFFLINE))
-        assertThat(transfers.findByPlayer(playerId)).isNull()
+        assertThat(transfers.findByPlayer(playerId)?.refused).isTrue()
     }
 
     @Test
@@ -182,6 +192,22 @@ class TransferPlayerUseCaseTest {
 
         assertThat(attempt()).isEqualTo(TransferResult.Refused(TransferRefusedReason.SECTOR_OFFLINE))
         assertThat(states.findById(playerId)?.lastSector).isEqualTo("world-a")
+    }
+
+    @Test
+    fun `any other refusal after the target already joined hands the player back to the source`() {
+        proxyAnswer = { targetJoinsThenRefuses(TransferRefusedReason.ALREADY_TRANSFERRING) }
+
+        assertThat(attempt()).isEqualTo(TransferResult.Refused(TransferRefusedReason.ALREADY_TRANSFERRING))
+        assertThat(states.findById(playerId)?.lastSector).isEqualTo("world-a")
+    }
+
+    @Test
+    fun `an already in sector refusal leaves no tombstone`() {
+        proxyAnswer = { ProxyMovePlayerResponse(refusedReason = TransferRefusedReason.ALREADY_IN_SECTOR) }
+
+        assertThat(attempt()).isEqualTo(TransferResult.Refused(TransferRefusedReason.ALREADY_IN_SECTOR))
+        assertThat(transfers.findByPlayer(playerId)).isNull()
     }
 
     @Test

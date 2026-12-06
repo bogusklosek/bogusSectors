@@ -19,7 +19,7 @@ class RoutePlayerUseCase(
 ) {
     /** The sector the player joins first; null when no sector can take them. */
     operator fun invoke(playerId: UUID): SectorId? {
-        val pending = transfers.findByPlayer(playerId)?.takeUnless { it.isExpiredAt(nowNanos = nanoTime(), timeout = transferTimeout) }
+        val pending = transfers.findByPlayer(playerId)?.takeUnless { it.refused || it.isExpiredAt(nowNanos = nanoTime(), timeout = transferTimeout) }
         // A player who disconnected mid-transfer finishes it, because only the target's join is accepted until it expires.
         if (pending != null && sectors.findById(pending.target)?.toActiveSector() != null) return pending.target
         val owner = states.findById(playerId)?.let { sectors.findById(SectorId(it.lastSector)) }

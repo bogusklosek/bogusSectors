@@ -117,6 +117,16 @@ class RoutePlayerUseCaseTest {
         assertThat(route(playerId)).isEqualTo(SectorId("spawn-a"))
     }
 
+    @Test
+    fun `a refused transfer is ignored`() {
+        register("world-a", SectorType.WORLD, stats(online = 0))
+        register("world-b", SectorType.WORLD, stats(online = 0))
+        states.save(playerStateOf(uuid = playerId, lastSector = "world-a"))
+        transfers.create(Transfer(playerId = playerId, source = SectorId("world-a"), target = SectorId("world-b"), targetLocation = location, createdAtNanos = 0L, refused = true))
+
+        assertThat(route(playerId)).isEqualTo(SectorId("world-a"))
+    }
+
     private fun stats(online: Int): SectorStats = SectorStats(onlinePlayers = online, mspt = 5.0)
 
     private fun register(id: String, type: SectorType, stats: SectorStats?) {

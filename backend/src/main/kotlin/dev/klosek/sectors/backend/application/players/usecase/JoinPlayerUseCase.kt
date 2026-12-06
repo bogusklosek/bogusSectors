@@ -28,12 +28,19 @@ class JoinPlayerUseCase(
         return locks.lockFor(playerId).withLock {
             val transfer = transfers.findByPlayer(playerId)
             val pending = transfer?.takeUnless { it.isExpiredAt(nowNanos = nanoTime(), timeout = transferTimeout) }
-            if (pending != null && pending.target != joined) return@withLock PlayerJoin.Refused
+            val blocked = when {
+                pending == null -> false
+                pending.refused -> pending.target == joined
+                else -> pending.target != joined
+            }
+            if (blocked) return@withLock PlayerJoin.Refused
             transfer?.let { transfers.remove(it) }
-            if (pending != null) cooldowns.start(playerId)
+            // A refused transfer only keeps the player off its target, so any other sector takes them as a plain join.
+            val completed = pending?.takeUnless { it.refused }
+            if (completed != null) cooldowns.start(playerId)
             PlayerJoin.Accepted(
                 state = claim(states.findById(playerId), joined),
-                transfer = pending,
+                transfer = completed,
                 transferCooldown = cooldowns.remaining(playerId),
             )
         }
