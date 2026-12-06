@@ -112,6 +112,8 @@ class PaperSectorsApi(
 
     private fun moveTo(player: Player, position: SectorPosition, arrivalAction: NetworkArrivalAction?): CompletableFuture<TeleportResult> {
         check(server.isPrimaryThread) { "teleport must be called on the server thread" }
+        // The transfer carries the state captured before this move, so a move now would not be saved.
+        if (transferringPlayers.isTransferring(player.uniqueId)) return CompletableFuture.completedFuture(TeleportResult.ALREADY_TRANSFERRING)
         val targetWorld = position.world().toNetwork()
         val blockX = floor(position.x()).toInt()
         val blockZ = floor(position.z()).toInt()
