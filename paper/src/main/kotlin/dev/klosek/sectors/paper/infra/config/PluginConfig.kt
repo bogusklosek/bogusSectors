@@ -12,7 +12,6 @@ import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 
-// paperink reads a root config through a constructor that takes nothing and its var properties, so this is not a data class.
 class PaperConfig : InkConfig() {
     var server: ServerSettings = ServerSettings()
     var sector: SectorSettings = SectorSettings()
