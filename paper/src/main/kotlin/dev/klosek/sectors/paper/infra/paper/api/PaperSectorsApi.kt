@@ -218,8 +218,6 @@ private fun NetworkSectorStatus.toApi(): SectorStatus =
     when (this) {
         NetworkSectorStatus.ONLINE -> SectorStatus.ONLINE
         NetworkSectorStatus.FULL -> SectorStatus.FULL
-        NetworkSectorStatus.STARTING -> SectorStatus.STARTING
-        NetworkSectorStatus.OFFLINE -> SectorStatus.OFFLINE
     }
 
 private fun NetworkWorldType.toApi(): WorldType =

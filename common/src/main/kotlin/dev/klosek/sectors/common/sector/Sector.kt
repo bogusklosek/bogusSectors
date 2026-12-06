@@ -25,7 +25,7 @@ enum class WorldType {
 }
 
 enum class SectorStatus {
-    ONLINE, FULL, STARTING, OFFLINE
+    ONLINE, FULL
 }
 
 /** Inclusive block coordinates: a sector's edges lie at [minX] and [maxX] + 1 (likewise for z). */

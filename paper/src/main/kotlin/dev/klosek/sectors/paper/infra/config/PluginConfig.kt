@@ -123,8 +123,6 @@ data class MessageSettings(
     var statuses: Map<SectorStatus, String> = mapOf(
         SectorStatus.ONLINE to "<#A8E6A1>Online",
         SectorStatus.FULL to "<#F4A6A6>Pełny",
-        SectorStatus.STARTING to "<#FAEDCB>Uruchamianie",
-        SectorStatus.OFFLINE to "<#B8B8C6>Offline",
     ),
     var sectorTypes: Map<SectorType, String> = mapOf(
         SectorType.SPAWN to "Spawn",
