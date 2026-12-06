@@ -9,6 +9,7 @@ spring-boot = "4.2.0"
 paper = "26.3.build.273-stable"
 paperink = "1.0.0"
 triumph-gui = "3.1.13"
+placeholderapi = "2.12.3"
 velocity = "4.3.1"
 shadow = "9.6.1"
 netty-tcnative = "2.0.86.Final"
@@ -54,6 +55,7 @@ paper-api = { module = "io.papermc.paper:paper-api", version.ref = "paper" }
 paperink-core = { module = "com.github.bogusklosek.PaperInk:paperink-core", version.ref = "paperink" }
 paperink-bukkit = { module = "com.github.bogusklosek.PaperInk:paperink-bukkit", version.ref = "paperink" }
 triumph-gui = { module = "dev.triumphteam:triumph-gui", version.ref = "triumph-gui" }
+placeholderapi = { module = "me.clip:placeholderapi", version.ref = "placeholderapi" }
 velocity-api = { module = "com.velocitypowered:velocity-api", version.ref = "velocity" }
 
 [bundles]

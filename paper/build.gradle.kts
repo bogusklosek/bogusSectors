@@ -8,6 +8,7 @@ dependencies {
 
     compileOnly(libs.paper.api)
     compileOnly(libs.bundles.netty)
+    compileOnly(libs.placeholderapi)
     implementation(libs.paperink.bukkit) {
         exclude(group = "org.slf4j")
         exclude(group = "org.yaml")
