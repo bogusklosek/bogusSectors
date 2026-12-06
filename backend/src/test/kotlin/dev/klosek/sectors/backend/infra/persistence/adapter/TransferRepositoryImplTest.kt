@@ -6,6 +6,7 @@ import dev.klosek.sectors.common.transfer.SectorLocation
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.Timeout
+import java.time.Duration
 import java.util.UUID
 import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.CountDownLatch
@@ -48,6 +49,20 @@ class TransferRepositoryImplTest {
 
         assertThat(repository.remove(Transfer(playerId = playerId, source = source, target = target, targetLocation = location, createdAtNanos = 2L))).isFalse()
         assertThat(repository.findByPlayer(playerId)).isEqualTo(stored)
+    }
+
+    @Test
+    fun `removeExpired removes only the transfers expired at that time`() {
+        val otherPlayer = UUID(0L, 2L)
+        val expired = Transfer(playerId = playerId, source = source, target = target, targetLocation = location, createdAtNanos = 1L)
+        val fresh = Transfer(playerId = otherPlayer, source = source, target = target, targetLocation = location, createdAtNanos = 900L)
+        repository.create(expired)
+        repository.create(fresh)
+
+        repository.removeExpired(nowNanos = 1_000L, timeout = Duration.ofNanos(500L))
+
+        assertThat(repository.findByPlayer(playerId)).isNull()
+        assertThat(repository.findByPlayer(otherPlayer)).isEqualTo(fresh)
     }
 
     @Test

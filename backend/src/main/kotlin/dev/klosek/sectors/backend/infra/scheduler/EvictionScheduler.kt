@@ -1,5 +1,6 @@
 package dev.klosek.sectors.backend.infra.scheduler
 
+import dev.klosek.sectors.backend.application.players.usecase.RemoveExpiredTransfersUseCase
 import dev.klosek.sectors.backend.application.sectors.usecase.EvictInactiveSectorsUseCase
 import org.slf4j.LoggerFactory
 import java.time.Duration
@@ -9,6 +10,7 @@ import java.util.concurrent.TimeUnit
 
 class EvictionScheduler(
     private val evictInactiveSectors: EvictInactiveSectorsUseCase,
+    private val removeExpiredTransfers: RemoveExpiredTransfersUseCase,
     private val interval: Duration,
 ) : AutoCloseable {
     init {
@@ -30,12 +32,17 @@ class EvictionScheduler(
         executor.awaitTermination(CLOSE_TIMEOUT_SECONDS, TimeUnit.SECONDS)
     }
 
-    // A Throwable that escapes a scheduled task would cancel every later sweep, so it is logged here.
+    // A Throwable that escapes a scheduled task would cancel every later sweep, so each sweep is logged here.
     private fun sweep(): Unit {
+        guarded(name = "eviction") { evictInactiveSectors() }
+        guarded(name = "transfer") { removeExpiredTransfers() }
+    }
+
+    private fun guarded(name: String, action: () -> Unit): Unit {
         try {
-            evictInactiveSectors()
+            action()
         } catch (failure: Throwable) {
-            log.error("eviction sweep failed, the next one runs as scheduled", failure)
+            log.error("$name sweep failed, the next one runs as scheduled", failure)
         }
     }
 

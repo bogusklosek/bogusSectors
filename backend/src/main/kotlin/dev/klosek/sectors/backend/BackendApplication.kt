@@ -3,6 +3,7 @@ package dev.klosek.sectors.backend;
 import dev.klosek.sectors.backend.application.players.service.PlayerLocks
 import dev.klosek.sectors.backend.application.players.service.TransferCooldowns
 import dev.klosek.sectors.backend.application.players.usecase.JoinPlayerUseCase
+import dev.klosek.sectors.backend.application.players.usecase.RemoveExpiredTransfersUseCase
 import dev.klosek.sectors.backend.application.players.usecase.RoutePlayerUseCase
 import dev.klosek.sectors.backend.application.players.usecase.SavePlayerStateUseCase
 import dev.klosek.sectors.backend.application.players.usecase.TransferPlayerUseCase
@@ -127,6 +128,13 @@ class BackendApplication {
         states: StateRepository,
         locks: PlayerLocks,
     ): SavePlayerStateUseCase = SavePlayerStateUseCase(sectors = sectors, states = states, locks = locks)
+
+    @Bean
+    fun removeExpiredTransfersUseCase(
+        transfers: TransferRepository,
+        properties: PacketServerProperties,
+    ): RemoveExpiredTransfersUseCase =
+        RemoveExpiredTransfersUseCase(transfers = transfers, transferTimeout = properties.transferTimeout)
 
     @Bean
     fun transferPlayerUseCase(

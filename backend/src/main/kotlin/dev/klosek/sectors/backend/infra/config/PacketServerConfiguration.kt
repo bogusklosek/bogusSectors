@@ -1,5 +1,6 @@
 package dev.klosek.sectors.backend.infra.config
 
+import dev.klosek.sectors.backend.application.players.usecase.RemoveExpiredTransfersUseCase
 import dev.klosek.sectors.backend.application.sectors.usecase.EvictInactiveSectorsUseCase
 import dev.klosek.sectors.backend.application.sectors.usecase.UnregisterClientUseCase
 import dev.klosek.sectors.backend.infra.api.packet.ConnectionGateway
@@ -51,6 +52,12 @@ class PacketServerConfiguration {
     @Bean(initMethod = "start")
     fun evictionScheduler(
         evictInactiveSectors: EvictInactiveSectorsUseCase,
+        removeExpiredTransfers: RemoveExpiredTransfersUseCase,
         properties: PacketServerProperties,
-    ): EvictionScheduler = EvictionScheduler(evictInactiveSectors, properties.evictionInterval)
+    ): EvictionScheduler =
+        EvictionScheduler(
+            evictInactiveSectors = evictInactiveSectors,
+            removeExpiredTransfers = removeExpiredTransfers,
+            interval = properties.evictionInterval,
+        )
 }
