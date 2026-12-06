@@ -75,7 +75,8 @@ data class SectorSettings(
     var minZ: Int = -75,
     var maxZ: Int = 75,
 
-    var sectorRules: Map<SectorRule, Boolean> = mapOf()
+    @Comment("true stops it in this sector, e.g. BLOCK_BREAK: true. PVP, MOB_SPAWNING, FALL_DAMAGE, FIRE_DAMAGE, WEATHER_CYCLE and DAYLIGHT_CYCLE set the world's gamerule on startup; a rule left out does not touch it. Damage and item rules cover players.")
+    var sectorRules: Map<SectorRule, Boolean> = SectorRule.entries.associateWith { false },
 )
 
 data class SpawnSettings(

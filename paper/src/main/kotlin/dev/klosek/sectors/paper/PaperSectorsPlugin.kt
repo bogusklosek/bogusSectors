@@ -16,6 +16,7 @@ import dev.klosek.sectors.paper.application.usecase.CapturePlayerStateUseCase
 import dev.klosek.sectors.paper.application.usecase.SynchronizePlayerStateUseCase
 import dev.klosek.sectors.paper.application.usecase.TransferPlayerUseCase
 import dev.klosek.sectors.paper.domain.model.BorderTriggerZone
+import dev.klosek.sectors.paper.domain.model.SectorRule
 import dev.klosek.sectors.paper.domain.repository.SectorDirectoryGateway
 import dev.klosek.sectors.paper.infra.backend.adapter.BackendPlayerStateAdapter
 import dev.klosek.sectors.paper.infra.backend.adapter.BackendSectorDirectoryAdapter
@@ -48,12 +49,15 @@ import dev.klosek.sectors.paper.infra.paper.listener.PlayerMoveListener
 import dev.klosek.sectors.paper.infra.paper.listener.PlayerRespawnListener
 import dev.klosek.sectors.paper.infra.paper.listener.PlayerSessionListener
 import dev.klosek.sectors.paper.infra.paper.listener.PortalListener
+import dev.klosek.sectors.paper.infra.paper.listener.SectorRulesListener
 import dev.klosek.sectors.paper.infra.paper.listener.SilentDeaths
 import dev.klosek.sectors.paper.infra.paper.listener.TransferLockListener
 import dev.klosek.sectors.paper.infra.paper.listener.TransferStarter
 import dev.klosek.sectors.paper.infra.paper.scheduler.PlayerAutosaveTask
 import dev.klosek.sectors.paper.infra.paper.scheduler.SectorAlertTask
 import dev.klosek.sectors.paper.infra.paper.scheduler.SectorHeartbeatTask
+import org.bukkit.GameRule
+import org.bukkit.GameRules
 import org.bukkit.Location
 import org.bukkit.World
 import org.bukkit.plugin.ServicePriority
@@ -67,6 +71,15 @@ private const val ACTION_BAR_RESEND_TICKS = 40L
 private const val STATE_SAVE_RETRY_TICKS = 100L
 private const val AUTOSAVE_SLOT_TICKS = 20L
 
+private val SECTOR_GAME_RULES: Map<SectorRule, GameRule<Boolean>> = mapOf(
+    SectorRule.PVP to GameRules.PVP,
+    SectorRule.MOB_SPAWNING to GameRules.SPAWN_MOBS,
+    SectorRule.FALL_DAMAGE to GameRules.FALL_DAMAGE,
+    SectorRule.FIRE_DAMAGE to GameRules.FIRE_DAMAGE,
+    SectorRule.WEATHER_CYCLE to GameRules.ADVANCE_WEATHER,
+    SectorRule.DAYLIGHT_CYCLE to GameRules.ADVANCE_TIME,
+)
+
 class PaperSectorsPlugin : JavaPlugin() {
 
     private var client: BackendClient? = null
@@ -79,6 +92,7 @@ class PaperSectorsPlugin : JavaPlugin() {
             ?: error("sector world '${config.sector.world}' is not loaded")
         val registration = config.sector.toRegisterRequest(world.environment)
         world.applySectorBorder(config.sector)
+        world.applySectorGameRules(config.sector.sectorRules)
 
         val packets = PacketTypes(SectorsProtocol.packetTypes)
         val channelReceivers = ChannelReceivers(serverThread = server.scheduler.getMainThreadExecutor(this), logger = logger)
@@ -201,6 +215,7 @@ class PaperSectorsPlugin : JavaPlugin() {
             this,
         )
         server.pluginManager.registerEvents(TransferLockListener(transferringPlayers), this)
+        server.pluginManager.registerEvents(SectorRulesListener(config.sector.sectorRules.filterValues { it }.keys), this)
 
         server.scheduler.runTaskTimer(
             this,
@@ -298,4 +313,11 @@ private fun World.applySectorBorder(sector: SectorSettings): Unit {
     val depth = sector.maxZ + 1 - sector.minZ
     worldBorder.setCenter((sector.minX + sector.maxX + 1) / 2.0, (sector.minZ + sector.maxZ + 1) / 2.0)
     worldBorder.size = maxOf(width, depth).toDouble()
+}
+
+private fun World.applySectorGameRules(rules: Map<SectorRule, Boolean>): Unit {
+    for ((rule, gameRule) in SECTOR_GAME_RULES) {
+        val cancelled = rules[rule] ?: continue
+        setGameRule(gameRule, !cancelled)
+    }
 }
