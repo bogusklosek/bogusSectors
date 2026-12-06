@@ -7,9 +7,16 @@ import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 
 
-data class ProxyConfig(
-    val server: ServerSettings = ServerSettings()
-): InkConfig()
+class ProxyConfig : InkConfig() {
+    var server: ServerSettings = ServerSettings()
+    @Comment("Every message below is MiniMessage.")
+    var messages: MessageSettings = MessageSettings()
+}
+
+data class MessageSettings(
+    @Comment("Shown when a sector kicks a player without a reason.")
+    var disconnected: String = "You were disconnected from your sector.",
+)
 
 data class ServerSettings(
     var host: String = "127.0.0.1",

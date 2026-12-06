@@ -16,6 +16,7 @@ import dev.klosek.sectors.common.registration.ProxyRegisterRequest
 import dev.klosek.sectors.common.transfer.ProxyMovePlayerRequest
 import dev.klosek.sectors.velocity.infra.config.ProxyConfig
 import dev.klosek.sectors.velocity.infra.config.toBackendClientSettings
+import dev.klosek.sectors.velocity.infra.config.toComponent
 import dev.klosek.sectors.velocity.infra.velocity.adapter.ProxyMovePlayerHandler
 import dev.klosek.sectors.velocity.infra.velocity.listener.InitialServerListener
 import dev.klosek.sectors.velocity.infra.velocity.listener.SectorKickListener
@@ -46,7 +47,7 @@ class VelocitySectorsPlugin @Inject constructor(
         backend.start()
         client = backend
         proxy.eventManager.register(this, InitialServerListener(proxy = proxy, client = backend, logger = logger))
-        proxy.eventManager.register(this, SectorKickListener())
+        proxy.eventManager.register(this, SectorKickListener(config.messages.disconnected.toComponent()))
     }
 
     @Subscribe
