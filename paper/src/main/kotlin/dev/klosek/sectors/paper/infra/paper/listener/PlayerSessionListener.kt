@@ -12,6 +12,8 @@ import dev.klosek.sectors.paper.application.usecase.CapturePlayerStateUseCase
 import dev.klosek.sectors.paper.application.usecase.SynchronizePlayerStateUseCase
 import dev.klosek.sectors.paper.domain.exception.PlayerStateTooLargeException
 import dev.klosek.sectors.paper.domain.repository.TransferEntityGateway
+import dev.klosek.sectors.paper.infra.config.MessageSettings
+import dev.klosek.sectors.paper.infra.config.toComponent
 import dev.klosek.sectors.paper.infra.paper.adapter.PortalArrivals
 import dev.klosek.sectors.paper.infra.paper.adapter.RemoteRespawnPoints
 import dev.klosek.sectors.paper.infra.paper.api.PaperArrivals
@@ -34,8 +36,6 @@ import java.util.concurrent.ConcurrentHashMap
 import java.util.logging.Logger
 import kotlin.time.Duration.Companion.milliseconds
 
-private val STATE_LOAD_FAILED: Component = Component.text("Your player data could not be loaded. Try again in a moment.")
-private val PREVIOUS_STATE_UNSAVED: Component = Component.text("Your data from your last visit is still being saved. Try again in a moment.")
 // Standing in the portal keeps renewing it, so as in vanilla the player steps out before the portal takes them back.
 private const val ARRIVAL_PORTAL_COOLDOWN_TICKS = 20
 
@@ -60,8 +60,12 @@ class PlayerSessionListener(
     private val arrivals: PaperArrivals,
     private val welcomeTitles: WelcomeTitles?,
     private val client: BackendClient,
+    messages: MessageSettings,
     private val logger: Logger,
 ) : Listener {
+    private val playerStateLoadFailed = messages.playerStateLoadFailed.toComponent()
+    private val previousStateUnsaved = messages.previousStateUnsaved.toComponent()
+    private val sectorCannotTakeYou = messages.sectorCannotTakeYou.toComponent()
 
     // Set or cleared on every login, so a login that never reached the join cannot leave its answer to the next one.
     private val joinResponses = ConcurrentHashMap<UUID, PlayerJoinResponse>()
@@ -81,7 +85,7 @@ class PlayerSessionListener(
         }
         // Otherwise the join below would load the state from before the player's last visit here.
         if (!playerStateSaves.deliverUnanswered(event.uniqueId).join()) {
-            event.disallow(AsyncPlayerPreLoginEvent.Result.KICK_OTHER, PREVIOUS_STATE_UNSAVED)
+            event.disallow(AsyncPlayerPreLoginEvent.Result.KICK_OTHER, previousStateUnsaved)
             return
         }
         val response = try {
@@ -92,7 +96,7 @@ class PlayerSessionListener(
         }
         if (response == null || !response.accepted) {
             joinResponses.remove(event.uniqueId)
-            event.disallow(AsyncPlayerPreLoginEvent.Result.KICK_OTHER, Component.text("This sector cannot take you right now. Try again in a moment."))
+            event.disallow(AsyncPlayerPreLoginEvent.Result.KICK_OTHER, sectorCannotTakeYou)
             return
         }
         joinResponses[event.uniqueId] = withPortalArrival(response)
@@ -122,7 +126,7 @@ class PlayerSessionListener(
             if (state != null) synchronizePlayerState(state)
         } catch (exception: RuntimeException) {
             logger.warning("Could not apply the stored state of ${player.uniqueId}: $exception")
-            player.kick(STATE_LOAD_FAILED)
+            player.kick(playerStateLoadFailed)
             return
         }
         loadedPlayers.add(player.uniqueId)

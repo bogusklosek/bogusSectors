@@ -8,6 +8,8 @@ import dev.klosek.sectors.common.transfer.TransferRefusedReason
 import dev.klosek.sectors.common.transfer.TransferResult
 import dev.klosek.sectors.paper.application.usecase.TransferPlayerUseCase
 import dev.klosek.sectors.paper.domain.exception.TransferNotSentException
+import dev.klosek.sectors.paper.infra.config.MessageSettings
+import dev.klosek.sectors.paper.infra.config.toComponent
 import net.kyori.adventure.text.Component
 import org.bukkit.Location
 import org.bukkit.entity.Player
@@ -15,17 +17,17 @@ import java.util.concurrent.CompletableFuture
 import java.util.concurrent.CompletionException
 import java.util.logging.Logger
 
-private val TRANSFER_UNAVAILABLE: Component = Component.text("You cannot cross this border right now. Try again in a moment.")
-private val NEXT_SECTOR_FULL: Component = Component.text("The next sector is full. Try again in a moment.")
-internal val NO_SECTOR_BEYOND: Component = Component.text("There is no sector beyond this border.")
-internal val NO_SECTOR_THERE: Component = Component.text("There is no sector where this leads.")
-private val TRANSFER_FAILED: Component = Component.text("Your transfer to the next sector failed. Please rejoin.")
-
 /** Starts transfers for the listeners and the API and tells the player why one did not happen. Server thread only. */
 class TransferStarter(
     private val transferPlayer: TransferPlayerUseCase,
+    messages: MessageSettings,
     private val logger: Logger,
 ) {
+    private val transferUnavailable = messages.transferUnavailable.toComponent()
+    private val nextSectorFull = messages.nextSectorFull.toComponent()
+    private val noSectorBeyond = messages.noSectorBeyond.toComponent()
+    private val noSectorThere = messages.noSectorThere.toComponent()
+    private val transferFailed = messages.transferFailed.toComponent()
 
     /** The returned future completes on the server thread, after the player was told the outcome. */
     fun start(player: Player, from: Location, to: Location, cause: TransferCause = TransferCause.MOVE): CompletableFuture<TransferResult> =
@@ -69,10 +71,10 @@ class TransferStarter(
         val failureCause = failure?.let { (it as? CompletionException)?.cause ?: it }
         when {
             failureCause == null -> (result as? TransferResult.Refused)?.let { refusalMessage(it.reason, cause) }?.let { player.sendActionBar(it) }
-            failureCause is TransferNotSentException -> player.sendActionBar(TRANSFER_UNAVAILABLE)
+            failureCause is TransferNotSentException -> player.sendActionBar(transferUnavailable)
             else -> {
                 logger.warning("Transfer of ${player.uniqueId} ended with an unknown outcome: $failureCause")
-                player.kick(TRANSFER_FAILED)
+                player.kick(transferFailed)
             }
         }
     }
@@ -80,15 +82,15 @@ class TransferStarter(
     private fun refusalMessage(reason: TransferRefusedReason, cause: TransferCause): Component? =
         when (reason) {
             TransferRefusedReason.TRANSFER_COOLDOWN, TransferRefusedReason.ALREADY_TRANSFERRING -> null
-            TransferRefusedReason.FULL -> NEXT_SECTOR_FULL
-            TransferRefusedReason.UNKNOWN_SECTOR -> if (cause == TransferCause.MOVE) NO_SECTOR_BEYOND else NO_SECTOR_THERE
+            TransferRefusedReason.FULL -> nextSectorFull
+            TransferRefusedReason.UNKNOWN_SECTOR -> if (cause == TransferCause.MOVE) noSectorBeyond else noSectorThere
             TransferRefusedReason.SECTOR_OFFLINE,
             TransferRefusedReason.PROXY_OFFLINE,
             TransferRefusedReason.ALREADY_IN_SECTOR,
             TransferRefusedReason.PLAYER_NOT_FOUND,
             TransferRefusedReason.PLAYER_OFFLINE,
             TransferRefusedReason.STORAGE_UNAVAILABLE,
-            -> TRANSFER_UNAVAILABLE
+            -> transferUnavailable
         }
 }
 

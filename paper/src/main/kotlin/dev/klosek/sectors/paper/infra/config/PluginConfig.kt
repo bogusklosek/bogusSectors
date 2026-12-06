@@ -126,6 +126,24 @@ data class MessageSettings(
     var playersOnly: String = "<#F4A6A6>Only players can use this command.",
     var sectorsUnavailable: String = "<#F4A6A6>Could not load the sector list. Try again in a moment.",
 
+    var transferUnavailable: String = "You cannot cross this border right now. Try again in a moment.",
+    var nextSectorFull: String = "The next sector is full. Try again in a moment.",
+    var noSectorBeyond: String = "There is no sector beyond this border.",
+    var noSectorThere: String = "There is no sector where this leads.",
+
+    @Comment("Shown as the kick message when the transfer outcome is unknown.")
+    var transferFailed: String = "Your transfer to the next sector failed. Please rejoin.",
+
+    @Comment("Shown as the kick or login refusal message.")
+    var playerStateLoadFailed: String = "Your player data could not be loaded. Try again in a moment.",
+    var previousStateUnsaved: String = "Your data from your last visit is still being saved. Try again in a moment.",
+    var sectorCannotTakeYou: String = "This sector cannot take you right now. Try again in a moment.",
+
+    var transferCooldownTitle: String = "<red>Transfer cooldown",
+
+    @Comment("Placeholders: {seconds}.")
+    var transferCooldownSubtitle: String = "<red>{seconds}s left",
+
     @Comment("Shown as {status}, {type} and {world} in the stats GUI and the sector alerts.")
     var statuses: Map<SectorStatus, String> = mapOf(
         SectorStatus.ONLINE to "<#A8E6A1>Online",

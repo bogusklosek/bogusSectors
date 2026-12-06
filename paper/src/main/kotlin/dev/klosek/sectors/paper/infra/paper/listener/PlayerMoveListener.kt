@@ -5,8 +5,9 @@ import dev.klosek.sectors.common.transfer.TransferCause
 import dev.klosek.sectors.paper.application.service.ActiveSectors
 import dev.klosek.sectors.paper.application.service.TransferringPlayers
 import dev.klosek.sectors.paper.domain.model.BorderTriggerZone
-import net.kyori.adventure.text.Component
-import net.kyori.adventure.text.format.NamedTextColor
+import dev.klosek.sectors.paper.infra.config.MessageSettings
+import dev.klosek.sectors.paper.infra.config.toComponent
+import net.kyori.adventure.text.minimessage.tag.resolver.Placeholder
 import net.kyori.adventure.title.Title
 import org.bukkit.Location
 import org.bukkit.World
@@ -25,7 +26,6 @@ import kotlin.time.DurationUnit
 
 private const val KNOCKBACK_SPEED = 0.6
 private const val KNOCKBACK_LIFT = 0.2
-private val TRANSFER_COOLDOWN_TITLE: Component = Component.text("Transfer cooldown", NamedTextColor.RED)
 // Sent again on every move toward the border, so it fades a moment after the player turns back.
 private val TRANSFER_COOLDOWN_TIMES: Title.Times =
     Title.Times.times(java.time.Duration.ZERO, java.time.Duration.ofSeconds(1), java.time.Duration.ofMillis(250))
@@ -39,14 +39,18 @@ class PlayerMoveListener(
     private val transferringPlayers: TransferringPlayers,
     private val borderWarnings: BorderWarningListener?,
     private val playerBorders: PlayerBorderListener,
+    private val messages: MessageSettings,
 ) : Listener {
+    private val noSectorBeyond = messages.noSectorBeyond.toComponent()
+    private val noSectorThere = messages.noSectorThere.toComponent()
+    private val transferCooldownTitle = messages.transferCooldownTitle.toComponent()
 
     // HIGH, so the MONITOR handlers never see the move. Where a sector lies beyond, the trigger band transfers the player before the edge.
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     fun onLeaveSector(event: PlayerMoveEvent): Unit {
         if (!leavesIntoNoSector(from = event.from, to = event.to)) return
         event.isCancelled = true
-        event.player.sendActionBar(NO_SECTOR_BEYOND)
+        event.player.sendActionBar(noSectorBeyond)
     }
 
     // Runs for every movement packet of every player, so a move far from the borders costs a few comparisons and allocates nothing.
@@ -75,7 +79,7 @@ class PlayerMoveListener(
         val player = event.player
         val cause = if (event.cause == PlayerTeleportEvent.TeleportCause.END_GATEWAY) TransferCause.END_GATEWAY else TransferCause.MOVE
         if (!activeSectors.hasSectorAt(blockX = to.blockX, blockZ = to.blockZ)) {
-            return player.sendActionBar(if (cause == TransferCause.MOVE) NO_SECTOR_BEYOND else NO_SECTOR_THERE)
+            return player.sendActionBar(if (cause == TransferCause.MOVE) noSectorBeyond else noSectorThere)
         }
         val cooldownLeft = transferringPlayers.transferCooldownLeft(player.uniqueId)
         if (cooldownLeft.isPositive()) return showTransferCooldown(player = player, left = cooldownLeft)
@@ -126,14 +130,13 @@ class PlayerMoveListener(
             else -> 0.0
         }
         vehicle.velocity = Vector(pushX * KNOCKBACK_SPEED, KNOCKBACK_LIFT, pushZ * KNOCKBACK_SPEED)
-        vehicle.passengers.filterIsInstance<Player>().forEach { it.sendActionBar(NO_SECTOR_BEYOND) }
+        vehicle.passengers.filterIsInstance<Player>().forEach { it.sendActionBar(noSectorBeyond) }
     }
 
     private fun showTransferCooldown(player: Player, left: Duration): Unit {
         val seconds = ceil(left.toDouble(DurationUnit.SECONDS)).toLong()
-        player.showTitle(
-            Title.title(TRANSFER_COOLDOWN_TITLE, Component.text("${seconds}s left", NamedTextColor.RED), TRANSFER_COOLDOWN_TIMES),
-        )
+        val subtitle = messages.transferCooldownSubtitle.toComponent(Placeholder.unparsed("seconds", seconds.toString()))
+        player.showTitle(Title.title(transferCooldownTitle, subtitle, TRANSFER_COOLDOWN_TIMES))
     }
 
     // Bounds are inclusive blocks, so the centre of the edge block is the nearest point that still lies inside.

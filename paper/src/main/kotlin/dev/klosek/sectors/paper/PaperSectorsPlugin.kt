@@ -162,6 +162,7 @@ class PaperSectorsPlugin : JavaPlugin() {
             arrivals = arrivals,
             welcomeTitles = welcomeTitles,
             client = backendClient,
+            messages = config.messages,
             logger = logger,
         )
         sessionListener = listener
@@ -185,6 +186,7 @@ class PaperSectorsPlugin : JavaPlugin() {
                 departures = PaperDepartureAdapter(server),
                 serverThread = server.scheduler.getMainThreadExecutor(this),
             ),
+            messages = config.messages,
             logger = logger,
         )
         val playerBorders = PlayerBorderListener(plugin = this, world = world, borders = borders)
@@ -199,6 +201,7 @@ class PaperSectorsPlugin : JavaPlugin() {
                 transferringPlayers = transferringPlayers,
                 borderWarnings = borderWarnings,
                 playerBorders = playerBorders,
+                messages = config.messages,
             ),
             this,
         )
