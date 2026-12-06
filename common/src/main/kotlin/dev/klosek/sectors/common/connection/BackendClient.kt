@@ -255,7 +255,7 @@ class BackendClient(
 
     private fun shutDownGroup() {
         group.shutdownGracefully(0, LOOP_SHUTDOWN_TIMEOUT_MILLIS, TimeUnit.MILLISECONDS)
-        group.terminationFuture().onDone { handlerExecutor.shutdown() }
+        group.terminationFuture().onDone { handlerExecutor.shutdownWithin(HANDLER_SHUTDOWN_TIMEOUT_MILLIS) }
         handlerExecutor.termination.whenComplete { _, _ -> closed.complete(null) }
     }
 

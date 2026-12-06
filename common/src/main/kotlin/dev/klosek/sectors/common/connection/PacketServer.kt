@@ -142,7 +142,7 @@ class PacketServer(
                 }
                 parts.connections.newCloseFuture().onDone {
                     parts.eventLoops.shutdownGracefully(0, LOOP_SHUTDOWN_TIMEOUT_MILLIS, TimeUnit.MILLISECONDS)
-                    parts.eventLoops.terminationFuture().onDone { parts.handlerExecutor.shutdown() }
+                    parts.eventLoops.terminationFuture().onDone { parts.handlerExecutor.shutdownWithin(HANDLER_SHUTDOWN_TIMEOUT_MILLIS) }
                 }
             },
         )
