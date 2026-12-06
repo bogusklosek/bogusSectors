@@ -176,7 +176,7 @@ private class PaperSectorChannel<T : Any>(
 private fun TransferResult.toTeleportResult(): TeleportResult =
     when (this) {
         TransferResult.Accepted -> TeleportResult.TRANSFERRED
-        is TransferResult.Cancelled -> TeleportResult.CANCELLED
+        TransferResult.Cancelled -> TeleportResult.CANCELLED
         is TransferResult.Refused -> when (reason) {
             TransferRefusedReason.FULL -> TeleportResult.TARGET_FULL
             TransferRefusedReason.SECTOR_OFFLINE -> TeleportResult.TARGET_OFFLINE

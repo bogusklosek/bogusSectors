@@ -3,7 +3,6 @@ package dev.klosek.sectors.paper.application.usecase
 import dev.klosek.sectors.common.sector.WorldType
 import dev.klosek.sectors.common.transfer.ArrivalAction
 import dev.klosek.sectors.common.transfer.SectorLocation
-import dev.klosek.sectors.common.transfer.TransferCancelledReason
 import dev.klosek.sectors.common.transfer.TransferCause
 import dev.klosek.sectors.common.transfer.TransferRefusedReason
 import dev.klosek.sectors.common.transfer.TransferResult
@@ -39,7 +38,7 @@ class TransferPlayerUseCase(
      * The player counts as transferring from the capture on. A refusal or an unsent request releases them and puts the
      * entities back. An accepted transfer or an unknown outcome keeps them locked until they quit, because the proxy may move
      * them at any moment. While the backend is unreachable it fails with [TransferNotSentException] without capturing the
-     * state. A departure cancelled by an event listener completes with [TransferCancelledReason.EVENT_CANCELLED].
+     * state. A departure cancelled by an event listener completes with [TransferResult.Cancelled].
      *
      * @throws PlayerStateException when the state cannot be captured.
      */
@@ -98,7 +97,7 @@ class TransferPlayerUseCase(
 
     private fun cancelled(playerId: UUID): CompletableFuture<TransferResult> {
         transferringPlayers.release(playerId)
-        return CompletableFuture.completedFuture(TransferResult.Cancelled(TransferCancelledReason.EVENT_CANCELLED))
+        return CompletableFuture.completedFuture(TransferResult.Cancelled)
     }
 
     private fun staysInSector(result: TransferResult?, failure: Throwable?): Boolean {

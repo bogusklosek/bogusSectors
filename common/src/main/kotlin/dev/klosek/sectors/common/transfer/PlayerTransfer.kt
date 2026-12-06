@@ -65,7 +65,7 @@ data class PlayerTransferResponse(
 @Serializable(with = TransferResultSerializer::class)
 sealed interface TransferResult {
     data object Accepted : TransferResult
-    data class Cancelled(val reason: TransferCancelledReason): TransferResult
+    data object Cancelled : TransferResult
     data class Refused(val reason: TransferRefusedReason): TransferResult
 }
 
@@ -79,9 +79,4 @@ enum class TransferRefusedReason {
     PLAYER_NOT_FOUND,
     PLAYER_OFFLINE,
     PROXY_OFFLINE,
-}
-
-enum class TransferCancelledReason {
-    PLAYER_DIED,
-    EVENT_CANCELLED
 }

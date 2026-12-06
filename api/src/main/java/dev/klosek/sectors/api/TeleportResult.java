@@ -6,7 +6,7 @@ public enum TeleportResult {
     TELEPORTED,
     /** The player is on their way to the sector holding the position and leaves this server shortly. */
     TRANSFERRED,
-    /** A plugin cancelled the teleport or the capture of the player's state. */
+    /** A plugin cancelled the teleport. */
     CANCELLED,
     /** No active sector holds the position. */
     NO_SECTOR,

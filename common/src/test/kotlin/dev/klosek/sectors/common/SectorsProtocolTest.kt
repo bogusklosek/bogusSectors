@@ -34,7 +34,6 @@ import dev.klosek.sectors.common.transfer.PlayerTransferResponse
 import dev.klosek.sectors.common.transfer.ProxyMovePlayerRequest
 import dev.klosek.sectors.common.transfer.ProxyMovePlayerResponse
 import dev.klosek.sectors.common.transfer.SectorLocation
-import dev.klosek.sectors.common.transfer.TransferCancelledReason
 import dev.klosek.sectors.common.transfer.TransferCause
 import dev.klosek.sectors.common.transfer.TransferEntities
 import dev.klosek.sectors.common.transfer.TransferRefusedReason
@@ -179,7 +178,7 @@ class SectorsProtocolTest {
         )
         assertRoundTrip(
             type.responseSerializer,
-            PlayerTransferResponse(result = TransferResult.Cancelled(TransferCancelledReason.PLAYER_DIED)),
+            PlayerTransferResponse(result = TransferResult.Cancelled),
         )
     }
 

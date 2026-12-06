@@ -1,6 +1,5 @@
 package dev.klosek.sectors.common.serialization
 
-import dev.klosek.sectors.common.transfer.TransferCancelledReason
 import dev.klosek.sectors.common.transfer.TransferRefusedReason
 import dev.klosek.sectors.common.transfer.TransferResult
 import kotlinx.serialization.KSerializer
@@ -22,7 +21,6 @@ object TransferResultSerializer : KSerializer<TransferResult> {
     private data class Surrogate(
         val type: Type,
         val refuseReason: TransferRefusedReason? = null,
-        val cancelReason: TransferCancelledReason? = null,
     )
 
     private val serializer = Surrogate.serializer()
@@ -38,18 +36,13 @@ object TransferResultSerializer : KSerializer<TransferResult> {
             TransferResult.Accepted ->
                 Surrogate(Type.ACCEPTED)
 
-            is TransferResult.Cancelled ->
-                Surrogate(
-                    Type.CANCELLED,
-                    refuseReason = null,
-                    cancelReason = value.reason
-                )
+            TransferResult.Cancelled ->
+                Surrogate(Type.CANCELLED)
 
             is TransferResult.Refused ->
                 Surrogate(
                     Type.REFUSED,
                     refuseReason = value.reason,
-                    cancelReason = null
                 )
         }
 
@@ -61,12 +54,7 @@ object TransferResultSerializer : KSerializer<TransferResult> {
 
         return when (surrogate.type) {
             Type.ACCEPTED -> TransferResult.Accepted
-            Type.CANCELLED -> TransferResult.Cancelled(
-                surrogate.cancelReason
-                    ?: throw SerializationException(
-                        "Missing reason for cancelled transfer"
-                    )
-            )
+            Type.CANCELLED -> TransferResult.Cancelled
             Type.REFUSED -> TransferResult.Refused(
                 surrogate.refuseReason
                     ?: throw SerializationException(

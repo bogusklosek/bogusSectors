@@ -5,7 +5,6 @@ import dev.klosek.sectors.common.sector.WorldType
 import dev.klosek.sectors.common.sector.playerStateOf
 import dev.klosek.sectors.common.transfer.ArrivalAction
 import dev.klosek.sectors.common.transfer.SectorLocation
-import dev.klosek.sectors.common.transfer.TransferCancelledReason
 import dev.klosek.sectors.common.transfer.TransferCause
 import dev.klosek.sectors.common.transfer.TransferEntities
 import dev.klosek.sectors.common.transfer.TransferRefusedReason
@@ -127,7 +126,7 @@ class TransferPlayerUseCaseTest {
 
         val result = useCase(playerId = playerId, from = from, to = to)
 
-        assertEquals(expected = TransferResult.Cancelled(TransferCancelledReason.EVENT_CANCELLED), actual = result.join())
+        assertEquals(expected = TransferResult.Cancelled, actual = result.join())
         assertFalse(transferringPlayers.isTransferring(playerId))
         assertEquals(expected = 0, actual = playerStates.captures)
     }
