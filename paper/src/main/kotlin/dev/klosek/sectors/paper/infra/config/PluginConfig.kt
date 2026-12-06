@@ -113,7 +113,7 @@ data class BorderWarningSettings(
     var type: BorderWarningType = BorderWarningType.BOSSBAR,
 
     @Comment("Placeholders: {blocks}, {sector}.")
-    var message: String = "<#FAEDCB>Przejście do <#F7D9C4>{sector} <#B8B8C6>· <white>{blocks} m",
+    var message: String = "<#FAEDCB>Crossing into <#F7D9C4>{sector} <#B8B8C6>· <white>{blocks} m",
 
     var bossbarColor: String = "WHITE",
     var bossbarOverlay: String = "PROGRESS",
@@ -122,18 +122,18 @@ data class BorderWarningSettings(
 enum class BorderWarningType { BOSSBAR, ACTIONBAR }
 
 data class MessageSettings(
-    var noPermission: String = "<#F4A6A6>Nie masz uprawnień do tej komendy.",
-    var playersOnly: String = "<#F4A6A6>Tej komendy może użyć tylko gracz.",
-    var sectorsUnavailable: String = "<#F4A6A6>Nie udało się pobrać listy sektorów. Spróbuj za chwilę.",
+    var noPermission: String = "<#F4A6A6>You do not have permission to use this command.",
+    var playersOnly: String = "<#F4A6A6>Only players can use this command.",
+    var sectorsUnavailable: String = "<#F4A6A6>Could not load the sector list. Try again in a moment.",
 
     @Comment("Shown as {status}, {type} and {world} in the stats GUI and the sector alerts.")
     var statuses: Map<SectorStatus, String> = mapOf(
         SectorStatus.ONLINE to "<#A8E6A1>Online",
-        SectorStatus.FULL to "<#F4A6A6>Pełny",
+        SectorStatus.FULL to "<#F4A6A6>Full",
     ),
     var sectorTypes: Map<SectorType, String> = mapOf(
         SectorType.SPAWN to "Spawn",
-        SectorType.WORLD to "Świat",
+        SectorType.WORLD to "World",
     ),
     var worlds: Map<WorldType, String> = mapOf(
         WorldType.OVERWORLD to "Overworld",
@@ -143,7 +143,7 @@ data class MessageSettings(
 )
 
 data class StatsGuiSettings(
-    var title: String = "<#FAEDCB>Statystyki sektorów",
+    var title: String = "<#FAEDCB>Sector stats",
 
     @Comment("Sectors fill every row but the last, which holds the page buttons and the summary.")
     @Range(min = 2L, max = 6L)
@@ -160,25 +160,25 @@ data class StatsGuiSettings(
     var sectorName: String = "<#FAEDCB>{name}",
     var sectorLore: List<String> = listOf(
         "<#B8B8C6>ID: <white>{id}",
-        "<#B8B8C6>Typ: <white>{type} <#B8B8C6>· <white>{world}",
+        "<#B8B8C6>Type: <white>{type} <#B8B8C6>· <white>{world}",
         "<#B8B8C6>Status: {status}",
         "",
-        "<#B8B8C6>Gracze: <white>{players}<#B8B8C6>/<white>{max_players}",
+        "<#B8B8C6>Players: <white>{players}<#B8B8C6>/<white>{max_players}",
         "<#B8B8C6>MSPT: <white>{mspt} ms <#B8B8C6>({load}%)",
     ),
 
     @Comment("Placeholders: {sectors}, {players}, {max_players}, {mspt} (average).")
     var summary: ItemSettings = ItemSettings(
         material = "NETHER_STAR",
-        name = "<#FAEDCB>Wszystkie sektory",
+        name = "<#FAEDCB>All sectors",
         lore = listOf(
-            "<#B8B8C6>Sektory: <white>{sectors}",
-            "<#B8B8C6>Gracze: <white>{players}<#B8B8C6>/<white>{max_players}",
-            "<#B8B8C6>Średnie MSPT: <white>{mspt} ms",
+            "<#B8B8C6>Sectors: <white>{sectors}",
+            "<#B8B8C6>Players: <white>{players}<#B8B8C6>/<white>{max_players}",
+            "<#B8B8C6>Average MSPT: <white>{mspt} ms",
         ),
     ),
-    var previousPage: ItemSettings = ItemSettings(material = "ARROW", name = "<#FAEDCB>« Poprzednia strona"),
-    var nextPage: ItemSettings = ItemSettings(material = "ARROW", name = "<#FAEDCB>Następna strona »"),
+    var previousPage: ItemSettings = ItemSettings(material = "ARROW", name = "<#FAEDCB>« Previous page"),
+    var nextPage: ItemSettings = ItemSettings(material = "ARROW", name = "<#FAEDCB>Next page »"),
 
     @Comment("Fills the free slots of the last row.")
     var filler: String = "GRAY_STAINED_GLASS_PANE",
@@ -197,7 +197,7 @@ data class SectorAlertSettings(
     var msptThreshold: Double = 45.0,
 
     @Comment("Placeholders: those of statsGui.sectorName. An offline sector shows its last known stats.")
-    var highMspt: String = "<#F4A6A6>⚠ <#FAEDCB>Sektor <#F7D9C4>{name} <#FAEDCB>ma wysokie MSPT: <#F4A6A6>{mspt} ms <#B8B8C6>({load}%)",
-    var full: String = "<#F4A6A6>⚠ <#FAEDCB>Sektor <#F7D9C4>{name} <#FAEDCB>jest pełny: <#F4A6A6>{players}/{max_players}",
-    var offline: String = "<#F4A6A6>⚠ <#FAEDCB>Sektor <#F7D9C4>{name} <#FAEDCB>przestał odpowiadać.",
+    var highMspt: String = "<#F4A6A6>⚠ <#FAEDCB>Sector <#F7D9C4>{name} <#FAEDCB>has high MSPT: <#F4A6A6>{mspt} ms <#B8B8C6>({load}%)",
+    var full: String = "<#F4A6A6>⚠ <#FAEDCB>Sector <#F7D9C4>{name} <#FAEDCB>is full: <#F4A6A6>{players}/{max_players}",
+    var offline: String = "<#F4A6A6>⚠ <#FAEDCB>Sector <#F7D9C4>{name} <#FAEDCB>stopped responding.",
 )

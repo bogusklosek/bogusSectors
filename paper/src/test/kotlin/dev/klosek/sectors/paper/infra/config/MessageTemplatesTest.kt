@@ -31,7 +31,7 @@ class MessageTemplatesTest {
 
         val rendered = template.toComponent(MessageSettings().sectorPlaceholders(sector))
 
-        assertEquals(expected = "<red>East (east) Spawn/Nether Pełny 7/100 22.5 ms 45%", actual = rendered.plain())
+        assertEquals(expected = "<red>East (east) Spawn/Nether Full 7/100 22.5 ms 45%", actual = rendered.plain())
     }
 
     @Test
