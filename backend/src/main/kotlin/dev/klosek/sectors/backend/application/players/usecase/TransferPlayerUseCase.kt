@@ -4,8 +4,8 @@ import dev.klosek.sectors.backend.application.players.service.PlayerLocks
 import dev.klosek.sectors.backend.application.players.service.TransferCooldowns
 import dev.klosek.sectors.backend.domain.exception.StateStorageException
 import dev.klosek.sectors.backend.domain.exception.TransferOutcomeUnknownException
-import dev.klosek.sectors.backend.domain.model.RegisteredSector
 import dev.klosek.sectors.backend.domain.model.SectorDescriptor
+import dev.klosek.sectors.backend.domain.model.SectorId
 import dev.klosek.sectors.backend.domain.model.Transfer
 import dev.klosek.sectors.backend.domain.model.TransferDestination
 import dev.klosek.sectors.backend.domain.repository.ClientGateway
@@ -67,9 +67,9 @@ class TransferPlayerUseCase(
         val destination = destinationFor(source = source, from = fromLocation, to = toLocation, state = state, cause = cause, targetWorld = targetWorld)
             ?: return refused(TransferRefusedReason.UNKNOWN_SECTOR)
         if (destination.sector.descriptor.id == source.id) return refused(TransferRefusedReason.ALREADY_IN_SECTOR)
-        targetRefusal(destination.sector)?.let { return refused(it) }
         val target = destination.sector.descriptor.id
         val proxy = proxies.find()?.takeIf { it.isOpen } ?: return refused(TransferRefusedReason.PROXY_OFFLINE)
+        reserveSlot(target)?.let { return refused(it) }
         val transfer = try {
             locks.lockFor(playerId).withLock {
                 val stored = states.findById(playerId)
@@ -148,9 +148,15 @@ class TransferPlayerUseCase(
             TransferCause.PLUGIN -> targetWorld?.let { portals.pointIn(world = it, location = to) }
         }
 
-    private fun targetRefusal(target: RegisteredSector): TransferRefusedReason? {
-        val active = target.toActiveSector() ?: return TransferRefusedReason.SECTOR_OFFLINE
-        return if (active.isFull) TransferRefusedReason.FULL else null
+    // A refusal after this point leaves the slot reserved until the next heartbeat resets reservedSlots, about a second.
+    private fun reserveSlot(target: SectorId): TransferRefusedReason? {
+        while (true) {
+            val current = sectors.findById(target) ?: return TransferRefusedReason.SECTOR_OFFLINE
+            val active = current.toActiveSector() ?: return TransferRefusedReason.SECTOR_OFFLINE
+            if (active.isFull) return TransferRefusedReason.FULL
+            // Retry: a heartbeat or another reservation may have replaced the entry since the read.
+            if (sectors.replace(expected = current, updated = current.reserveSlot())) return null
+        }
     }
 
     private fun refused(reason: TransferRefusedReason): CompletableFuture<TransferResult> =

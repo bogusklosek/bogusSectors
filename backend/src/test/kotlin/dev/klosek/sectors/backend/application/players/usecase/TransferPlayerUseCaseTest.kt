@@ -105,10 +105,18 @@ class TransferPlayerUseCaseTest {
     }
 
     @Test
-    fun `a full target is refused before a closed proxy because the first failing check wins`() {
-        sectors.save(RegisteredSector(descriptor = worldB, gateway = FakeGateway(serial = 4), stats = idle(online = 50)))
+    fun `a closed proxy is refused before the target's slot is reserved`() {
         proxy.close()
 
+        assertThat(attempt()).isEqualTo(TransferResult.Refused(TransferRefusedReason.PROXY_OFFLINE))
+        assertThat(sectors.findById(SectorId("world-b"))?.reservedSlots).isEqualTo(0)
+    }
+
+    @Test
+    fun `a transfer reserves a slot on the target so a second one to the last free slot is refused full`() {
+        sectors.save(RegisteredSector(descriptor = worldB.copy(maxPlayers = 1), gateway = FakeGateway(serial = 3), stats = idle()))
+
+        assertThat(attempt()).isEqualTo(TransferResult.Accepted)
         assertThat(attempt()).isEqualTo(TransferResult.Refused(TransferRefusedReason.FULL))
     }
 
