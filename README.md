@@ -20,7 +20,7 @@
 
 ## How it works
 
-Every Paper server runs one **sector**: a rectangle of one world. Players cross between sectors by walking over the border, and their inventory, health and effects go with them.
+Every Paper server runs one **sector**: a rectangle of one world. Players cross between sectors by walking over the border, and their inventory, health, effects, advancements and statistics go with them.
 
 ```mermaid
 
@@ -113,6 +113,23 @@ java -jar backend.jar
 > [!NOTE]
 > The backend ships OpenSSL (BoringSSL) only for Linux x86_64 and aarch64. Anywhere else, add `SECTORS_SERVER_SSLPROVIDER=JDK`.
 
+Optional settings under `sectors.server`. Each can also be set as an env var: capitals, no dashes, like `SECTORS_SERVER_SSLPROVIDER` above (`handler-threads` is `SECTORS_SERVER_HANDLERTHREADS`).
+
+| Setting | Default | What it does |
+| --- | --- | --- |
+| `transport` | `AUTO` | `AUTO` uses epoll when available, otherwise NIO. `IO_URING`, `EPOLL` and `NIO` force one. |
+| `handshake-timeout` | `5s` | Longest TLS handshake allowed before the connection is dropped. |
+| `registration-timeout` | `5s` | Time a new connection has to send its REGISTER. |
+| `read-idle-timeout` | `5s` | Closes a connection after this long without any inbound bytes. |
+| `request-timeout` | `5s` | How long a request the backend sends waits for its answer. |
+| `io-threads` | `4` | Netty event loop threads that handle the sockets. |
+| `handler-threads` | `4` | Threads that run packet handlers. |
+| `handler-queue-capacity` | `65536` | Handler tasks that may wait. When the queue is full, requests get OVERLOADED and messages are dropped. |
+| `inactive-timeout` | `5s` | A sector whose last heartbeat is older than this is marked inactive. |
+| `eviction-interval` | `1s` | How often the backend sweeps for inactive sectors and expired transfers. |
+| `transfer-timeout` | `10s` | A transfer still pending after this long is dropped. |
+| `transfer-cooldown` | `15s` | After a completed transfer, a player waits this long before the next one. Respawns skip it. |
+
 ### 3. Paper sectors
 
 On each server:
@@ -129,17 +146,17 @@ sector:
   id: spawn-1          # same name as this server in velocity.toml
   type: SPAWN          # SPAWN takes new players, WORLD doesn't
   world: world
-  minX: -75            # sector area; neighbours share edges,
-  maxX: 75             # and the world border is set to it
-  minZ: -75
-  maxZ: 75
+  minX: -75            # sector area; neighbours share edges.
+  maxX: 75             # The world border is a square centred on the sector,
+  minZ: -75            # sized to its longer side: on a non-square sector
+  maxZ: 75             # it reaches into the neighbour.
 ```
 
 Set up Velocity modern forwarding like on any server behind Velocity.
 
 ### 4. Velocity proxy
 
-1. List every sector under `[servers]` in `velocity.toml`, named by its `sector.id`. The `try` list doesn't matter, the backend picks the first server.
+1. List every sector under `[servers]` in `velocity.toml`, named by its `sector.id`. Leave `try` empty (`try = []`). The backend picks each player's server, but if the plugin fails to start (a wrong certificate path, say), Velocity falls back to `try` and sends players to a sector without asking the backend. An empty list makes a broken plugin refuse players instead.
 2. Drop `velocity.jar` into `plugins/`, start the proxy once, stop it.
 3. Copy the client certificate files into `plugins/sectors/tls/` and set `server.host` and `server.port` in `plugins/sectors/config.yml`.
 
