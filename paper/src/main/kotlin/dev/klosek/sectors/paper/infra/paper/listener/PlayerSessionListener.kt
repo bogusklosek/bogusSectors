@@ -13,6 +13,7 @@ import dev.klosek.sectors.paper.application.usecase.SynchronizePlayerStateUseCas
 import dev.klosek.sectors.paper.domain.exception.PlayerStateTooLargeException
 import dev.klosek.sectors.paper.domain.repository.TransferEntityGateway
 import dev.klosek.sectors.paper.infra.paper.adapter.PortalArrivals
+import dev.klosek.sectors.paper.infra.paper.adapter.RemoteRespawnPoints
 import dev.klosek.sectors.paper.infra.paper.api.PaperArrivals
 import io.papermc.paper.ban.BanListType
 import io.papermc.paper.event.player.AsyncPlayerSpawnLocationEvent
@@ -55,6 +56,7 @@ class PlayerSessionListener(
     private val transferringPlayers: TransferringPlayers,
     private val transferEntities: TransferEntityGateway,
     private val playerData: PlayerDataStore,
+    private val remoteRespawnPoints: RemoteRespawnPoints,
     private val arrivals: PaperArrivals,
     private val client: BackendClient,
     private val logger: Logger,
@@ -144,6 +146,7 @@ class PlayerSessionListener(
         val playerId = event.player.uniqueId
         val leftMidTransfer = transferringPlayers.forget(playerId)
         if (loadedPlayers.remove(playerId)) save(playerId = playerId, rejectionExpected = leftMidTransfer)
+        remoteRespawnPoints.forget(playerId)
         playerData.forget(playerId)
     }
 

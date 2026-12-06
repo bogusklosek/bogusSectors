@@ -26,7 +26,7 @@ class PlayerRespawnListener(
 
     // A respawn point set or cleared here replaces the one on another sector.
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
-    fun onSetSpawn(event: PlayerSetSpawnEvent): Unit = remoteRespawnPoints.set(player = event.player, point = null)
+    fun onSetSpawn(event: PlayerSetSpawnEvent): Unit = remoteRespawnPoints.forget(event.player.uniqueId)
 
     // The world spawn may lie on another sector. LOWEST, so a spawn plugin can still move the respawn.
     @EventHandler(priority = EventPriority.LOWEST)
@@ -39,7 +39,7 @@ class PlayerRespawnListener(
         val player = event.player
         if (player.world !== world || event.isBedSpawn || event.isAnchorSpawn) return
         // The nether and the End have no spawn of their own, so there a player without a respawn point goes back to a spawn sector.
-        if (worldType == WorldType.OVERWORLD && remoteRespawnPoints.get(player) == null) return
+        if (worldType == WorldType.OVERWORLD && remoteRespawnPoints.get(player.uniqueId) == null) return
         // The backend takes the target from the respawn point in the captured state.
         transfers.start(player = player, from = player.location, to = player.location, cause = TransferCause.RESPAWN)
     }

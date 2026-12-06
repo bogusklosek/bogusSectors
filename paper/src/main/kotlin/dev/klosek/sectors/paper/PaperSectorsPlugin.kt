@@ -94,7 +94,7 @@ class PaperSectorsPlugin : JavaPlugin() {
 
         val spawn = config.sector.spawn
         val sectorSpawn = Location(world, spawn.x, spawn.y, spawn.z, spawn.yaw, spawn.pitch)
-        val remoteRespawnPoints = RemoteRespawnPoints(this)
+        val remoteRespawnPoints = RemoteRespawnPoints()
         val playerData = PlayerDataStore()
         val silentDeaths = SilentDeaths()
         server.pluginManager.registerEvents(silentDeaths, this)
@@ -135,6 +135,7 @@ class PaperSectorsPlugin : JavaPlugin() {
             transferringPlayers = transferringPlayers,
             transferEntities = transferEntities,
             playerData = playerData,
+            remoteRespawnPoints = remoteRespawnPoints,
             arrivals = arrivals,
             client = backendClient,
             logger = logger,

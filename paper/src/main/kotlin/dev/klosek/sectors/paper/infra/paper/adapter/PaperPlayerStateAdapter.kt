@@ -382,7 +382,7 @@ class PaperPlayerStateAdapter(
 
     private fun captureRespawnPoint(player: Player): SectorRespawnPoint? {
         val location = player.getRespawnLocation(false)?.takeIf { it.world === world }
-            ?: return remoteRespawnPoints.get(player)
+            ?: return remoteRespawnPoints.get(player.uniqueId)
         return SectorRespawnPoint(x = location.x, y = location.y, z = location.z, yaw = location.yaw, world = worldType)
     }
 
@@ -391,11 +391,11 @@ class PaperPlayerStateAdapter(
         val location = point?.takeIf { it.world == worldType }?.let { Location(world, it.x, it.y, it.z, it.yaw, 0f) }
         if (location != null && bounds.contains(blockX = location.blockX, blockZ = location.blockZ)) {
             player.setRespawnLocation(location, false)
-            remoteRespawnPoints.set(player = player, point = null)
+            remoteRespawnPoints.forget(player.uniqueId)
             return
         }
         player.setRespawnLocation(null, false)
-        remoteRespawnPoints.set(player = player, point = point)
+        remoteRespawnPoints.set(playerId = player.uniqueId, point = point)
     }
 
     private fun parseKey(value: String): NamespacedKey {
