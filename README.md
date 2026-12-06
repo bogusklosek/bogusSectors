@@ -173,9 +173,14 @@ Skip the `*-plain.jar` files, they're missing the bundled libraries.
 ### Modules
 
 - `common`: packet protocol and the mTLS client/server, shared by everything
+- `api`: the Java API other Paper plugins compile against (bundled in the Paper plugin)
 - `backend`: the backend service
 - `paper`: the Paper plugin
 - `velocity`: the Velocity plugin
+
+## Plugin API
+
+Other Paper plugins can use the sectors through the `api` module. How to add it to your build and use it is described in the [wiki](https://github.com/bogusklosek/bogusSectors/wiki).
 
 ## Contributing
 
