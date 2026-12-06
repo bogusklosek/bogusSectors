@@ -152,6 +152,10 @@ Start order doesn't really matter: whatever comes up before the backend connects
 | `sectors.stats` | `/sectors`, a GUI with players and MSPT of every sector |
 | `sectors.alerts` | chat alerts when a sector lags, fills up or goes offline |
 
+### PlaceholderAPI
+
+With [PlaceholderAPI](https://modrinth.com/plugin/placeholderapi) installed, `%sectors_sector%` shows the name of the sector the player is on.
+
 ## Building from source
 
 You need JDK 25. Docker only if you want to run the backend tests.
