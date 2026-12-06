@@ -129,6 +129,22 @@ class PacketApiIntegrationTest {
         assertThat(heartbeats.get(TIMEOUT_SECONDS, TimeUnit.SECONDS).onlinePlayers).isEqualTo(4)
     }
 
+    @Test
+    fun `a sector the backend cannot use is refused and not retried`() {
+        val client = BackendClient(
+            settings = clientSettings(),
+            packets = packets,
+            handlers = PacketHandlers.Builder(packets).build(),
+            registration = sectorRegistration("spawn").copy(type = SectorType.SPAWN, world = WorldType.NETHER),
+        )
+        clients += client
+
+        client.start()
+
+        eventually("the client to stop after the refusal") { client.state == ClientState.CLOSED }
+        assertThat(client.reconnects).isZero()
+    }
+
     private fun connect(
         registration: Request<out RegistrationResponse>,
         handlers: PacketHandlers = PacketHandlers.Builder(packets).build(),

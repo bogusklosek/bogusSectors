@@ -20,6 +20,7 @@ import dev.klosek.sectors.common.sector.SectorInfo
 import dev.klosek.sectors.common.sector.SectorListRequest
 import dev.klosek.sectors.common.sector.SectorListResponse
 import dev.klosek.sectors.common.sector.SectorStatus
+import org.slf4j.LoggerFactory
 
 @PacketController
 class SectorController(
@@ -28,9 +29,18 @@ class SectorController(
     private val listActiveSectors: ListActiveSectorsUseCase,
     private val relayChannelMessage: RelayChannelMessageUseCase,
 ) {
+    private val log = LoggerFactory.getLogger(SectorController::class.java)
+
     @PacketHandler
-    fun register(request: SectorRegisterRequest, connection: Connection): SectorRegisterResponse =
-        SectorRegisterResponse(accepted = registerSector(request.toDescriptor(), ConnectionGateway(connection)))
+    fun register(request: SectorRegisterRequest, connection: Connection): SectorRegisterResponse {
+        val descriptor = try {
+            request.toDescriptor()
+        } catch (invalid: IllegalArgumentException) {
+            log.warn("sector {} refused: {}", request.id, invalid.message)
+            return SectorRegisterResponse(accepted = false)
+        }
+        return SectorRegisterResponse(accepted = registerSector(descriptor, ConnectionGateway(connection)))
+    }
 
     @PacketHandler
     fun heartbeat(message: SectorHeartbeat, connection: Connection): Unit {
