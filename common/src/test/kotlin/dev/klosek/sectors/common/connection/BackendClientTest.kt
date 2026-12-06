@@ -71,14 +71,14 @@ class BackendClientTest {
 
         val beforeStart = client.request(EchoRequest(text = "early"))
         assertTrue(beforeStart.isDone)
-        assertIs<ConnectionClosedException>(failureOf(beforeStart))
+        assertIs<RequestNotSentException>(failureOf(beforeStart))
         assertFalse(client.send(Notice(text = "early")))
 
         client.start()
         assertFailsWith<IllegalStateException> { client.start() }
         client.close().value()
         assertFailsWith<IllegalStateException> { client.start() }
-        assertIs<ConnectionClosedException>(failureOf(client.request(EchoRequest(text = "late"))))
+        assertIs<RequestNotSentException>(failureOf(client.request(EchoRequest(text = "late"))))
         assertFalse(client.send(Notice(text = "late")))
     }
 
@@ -254,7 +254,8 @@ class BackendClientTest {
         for (future in issued) {
             val failure = failureOf(future)
             assertTrue(
-                failure == null || failure is ConnectionClosedException || failure is OverloadedException || failure is RequestTimeoutException,
+                failure == null || failure is ConnectionClosedException || failure is RequestNotSentException ||
+                    failure is OverloadedException || failure is RequestTimeoutException,
                 "unexpected failure $failure",
             )
         }

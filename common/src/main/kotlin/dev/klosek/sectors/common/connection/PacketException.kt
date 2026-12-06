@@ -9,6 +9,9 @@ class RequestTimeoutException(message: String) : PacketException(message)
 
 class ConnectionClosedException(message: String) : PacketException(message)
 
+/** The request never left this side, so the peer did not see it. */
+class RequestNotSentException(message: String) : PacketException(message)
+
 class OverloadedException(message: String) : PacketException(message)
 
 class RemoteException(val code: ErrorCode, message: String) : PacketException(message)

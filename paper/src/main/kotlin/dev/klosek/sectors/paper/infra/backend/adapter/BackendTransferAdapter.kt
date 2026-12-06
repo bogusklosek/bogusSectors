@@ -2,6 +2,8 @@ package dev.klosek.sectors.paper.infra.backend.adapter
 
 import dev.klosek.sectors.common.connection.BackendClient
 import dev.klosek.sectors.common.connection.ClientState
+import dev.klosek.sectors.common.connection.OverloadedException
+import dev.klosek.sectors.common.connection.RequestNotSentException
 import dev.klosek.sectors.common.sector.PlayerState
 import dev.klosek.sectors.common.sector.WorldType
 import dev.klosek.sectors.common.transfer.ArrivalAction
@@ -13,6 +15,8 @@ import dev.klosek.sectors.common.transfer.TransferResult
 import dev.klosek.sectors.paper.domain.exception.TransferNotSentException
 import dev.klosek.sectors.paper.domain.repository.TransferGateway
 import java.util.concurrent.CompletableFuture
+import java.util.concurrent.CompletionException
+import kotlinx.serialization.SerializationException
 
 class BackendTransferAdapter(
     private val client: BackendClient,
@@ -42,12 +46,21 @@ class BackendTransferAdapter(
                 arrivalAction = arrivalAction,
             ),
         )
-        // shortcut: BackendClient fails a request before returning it only when it never sent it (not registered, overloaded,
-        // too large), but a connection that drops between the send and this check looks the same; upgrade when the client
-        // reports an unsent request with an exception of its own.
-        if (response.isCompletedExceptionally) {
-            return CompletableFuture.failedFuture(TransferNotSentException(playerId = state.uuid, cause = response.exceptionNow()))
+        return response.thenApply { it.result }.exceptionallyCompose { failure ->
+            val cause = (failure as? CompletionException)?.cause ?: failure
+            if (isNotSent(cause)) {
+                CompletableFuture.failedFuture(TransferNotSentException(playerId = state.uuid, cause = cause))
+            } else {
+                CompletableFuture.failedFuture(failure)
+            }
         }
-        return response.thenApply { it.result }
+    }
+
+    private fun isNotSent(cause: Throwable): Boolean = when (cause) {
+        is RequestNotSentException, is OverloadedException -> true
+        // A response that does not decode is an IllegalArgumentException too, but the backend already handled that request.
+        is SerializationException -> false
+        is IllegalArgumentException -> true
+        else -> false
     }
 }

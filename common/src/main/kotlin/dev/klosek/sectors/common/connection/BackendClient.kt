@@ -85,7 +85,7 @@ class BackendClient(
 
     fun <R : Any> request(request: Request<R>): CompletableFuture<R> {
         val connection = registeredConnection
-            ?: return CompletableFuture.failedFuture(ConnectionClosedException("the client is not registered with $target"))
+            ?: return CompletableFuture.failedFuture(RequestNotSentException("the client is not registered with $target"))
         return connection.request(request)
     }
 

@@ -25,7 +25,8 @@ class Connection internal constructor(private val owner: ConnectionHandler) {
 
     /**
      * Completes on this connection's I/O thread: never block in a dependent stage; continue with `*Async(executor)`.
-     * Timeouts resolve in 100 ms steps. Fails with [OverloadedException] while the connection is over its write watermark.
+     * Timeouts resolve in 100 ms steps. Fails with [RequestNotSentException] or [OverloadedException] when the request was never
+     * sent, and with [ConnectionClosedException] when it was sent and the connection closed before the answer.
      */
     fun <R : Any> request(request: Request<R>): CompletableFuture<R> = submit(request, isRegister = false)
 
@@ -53,7 +54,7 @@ class Connection internal constructor(private val owner: ConnectionHandler) {
     }
 
     private fun <R : Any> submit(request: Request<R>, isRegister: Boolean): CompletableFuture<R> {
-        if (!isOpen) return CompletableFuture.failedFuture(owner.closedException)
+        if (!isOpen) return CompletableFuture.failedFuture(owner.notSentException)
         if (!isRegister && !owner.hasCapacity()) {
             return CompletableFuture.failedFuture(OverloadedException("connection to ${owner.peer()} is over its write watermark"))
         }

@@ -126,7 +126,7 @@ class BackpressureTest {
             }
         }
 
-        assertIs<ConnectionClosedException>(failureOf(queued))
+        assertIs<RequestNotSentException>(failureOf(queued))
         assertFalse(pair.client.connection.isOpen)
         assertEquals(expected = 1, actual = warnings.count { it.message.startsWith("outbound backlog over") })
     }
@@ -178,13 +178,16 @@ class BackpressureTest {
     }
 
     @Test
-    fun requestsQueuedWhenTheChannelClosesFailWithConnectionClosed() {
+    fun requestQueuedWhenThePeerClosesFailsWithRequestNotSent() {
         val pair = pair()
         pair.register()
-        val queued = pair.client.connection.request(EchoRequest(text = "never sent"))
+        val queued = pair.client.connection.request(EchoRequest(text = "never written"))
 
-        pair.client.channel.close()
+        pair.server.connection.close()
+        // The GOAWAY reaches the client before its loop writes the queued request.
+        pair.deliver(from = pair.server, to = pair.client)
+        pair.client.channel.runPendingTasks()
 
-        assertIs<ConnectionClosedException>(failureOf(queued))
+        assertIs<RequestNotSentException>(failureOf(queued))
     }
 }

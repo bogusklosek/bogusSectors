@@ -54,6 +54,9 @@ internal class ConnectionHandler(
     internal val closedException: ConnectionClosedException by lazy {
         ConnectionClosedException("connection to ${peer()} is closed")
     }
+    internal val notSentException: RequestNotSentException by lazy {
+        RequestNotSentException("request to ${peer()} was not sent: the connection is closed")
+    }
     private val drainTask = Runnable { drain() }
     private val closeTask = Runnable { ctx.close() }
     private val tickTask = Runnable { onTick() }
@@ -208,7 +211,7 @@ internal class ConnectionHandler(
     }
 
     private fun discard(frame: OutboundFrame) {
-        if (frame is OutboundFrame.Request<*>) frame.fail(closedException)
+        if (frame is OutboundFrame.Request<*>) frame.fail(notSentException)
         outbound.consumed(frame)
     }
 

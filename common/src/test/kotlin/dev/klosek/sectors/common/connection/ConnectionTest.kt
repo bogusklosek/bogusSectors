@@ -198,8 +198,20 @@ class ConnectionTest {
 
         val request = pair.client.connection.request(EchoRequest(text = "late"))
 
-        assertIs<ConnectionClosedException>(failureOf(request))
+        assertIs<RequestNotSentException>(failureOf(request))
         assertFalse(pair.client.connection.send(Notice(text = "late")))
+    }
+
+    @Test
+    fun requestWrittenBeforeTheChannelClosesFailsWithConnectionClosed() {
+        val pair = pair(serverHandlers = acceptingHandlers(echo = RequestHandler { _, _ -> CompletableFuture() }))
+        pair.register()
+        val written = pair.client.connection.request(EchoRequest(text = "written"))
+        pair.settle()
+
+        pair.client.channel.close()
+
+        assertIs<ConnectionClosedException>(failureOf(written))
     }
 
     @Test
