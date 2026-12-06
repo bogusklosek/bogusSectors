@@ -106,8 +106,8 @@ data class BorderWarningSettings(
     var enabled: Boolean = true,
 
     @Comment("Distance to the crossing point, not the world border.")
-    @Range(min = 0L, max = 25L)
-    var distance: Double = 20.0,
+    @Range(min = 0L, max = 50L)
+    var distance: Double = 30.0,
 
     @Comment("BOSSBAR or ACTIONBAR.")
     var type: BorderWarningType = BorderWarningType.BOSSBAR,
