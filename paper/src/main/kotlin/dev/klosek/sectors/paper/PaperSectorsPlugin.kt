@@ -15,7 +15,9 @@ import dev.klosek.sectors.paper.application.service.TransferringPlayers
 import dev.klosek.sectors.paper.application.usecase.CapturePlayerStateUseCase
 import dev.klosek.sectors.paper.application.usecase.SynchronizePlayerStateUseCase
 import dev.klosek.sectors.paper.application.usecase.TransferPlayerUseCase
+import dev.klosek.sectors.paper.domain.model.BorderSquare
 import dev.klosek.sectors.paper.domain.model.BorderTriggerZone
+import dev.klosek.sectors.paper.domain.model.SectorBorders
 import dev.klosek.sectors.paper.domain.model.SectorRule
 import dev.klosek.sectors.paper.domain.repository.SectorDirectoryGateway
 import dev.klosek.sectors.paper.infra.backend.adapter.BackendPlayerStateAdapter
@@ -23,7 +25,6 @@ import dev.klosek.sectors.paper.infra.backend.adapter.BackendSectorDirectoryAdap
 import dev.klosek.sectors.paper.infra.backend.adapter.BackendTransferAdapter
 import dev.klosek.sectors.paper.infra.config.BorderWarningSettings
 import dev.klosek.sectors.paper.infra.config.PaperConfig
-import dev.klosek.sectors.paper.infra.config.SectorSettings
 import dev.klosek.sectors.paper.infra.config.autosaveSlots
 import dev.klosek.sectors.paper.infra.config.checkPeriodTicks
 import dev.klosek.sectors.paper.infra.config.heartbeatPeriodTicks
@@ -45,6 +46,7 @@ import dev.klosek.sectors.paper.infra.paper.command.SectorStatsCommand
 import dev.klosek.sectors.paper.infra.paper.gui.SectorStatsGui
 import dev.klosek.sectors.paper.infra.paper.listener.AdvancementAnnouncementListener
 import dev.klosek.sectors.paper.infra.paper.listener.BorderWarningListener
+import dev.klosek.sectors.paper.infra.paper.listener.PlayerBorderListener
 import dev.klosek.sectors.paper.infra.paper.listener.PlayerMoveListener
 import dev.klosek.sectors.paper.infra.paper.listener.PlayerRespawnListener
 import dev.klosek.sectors.paper.infra.paper.listener.PlayerSessionListener
@@ -91,7 +93,8 @@ class PaperSectorsPlugin : JavaPlugin() {
         val world = server.getWorld(config.sector.world)
             ?: error("sector world '${config.sector.world}' is not loaded")
         val registration = config.sector.toRegisterRequest(world.environment)
-        world.applySectorBorder(config.sector)
+        val borders = SectorBorders(registration.bounds)
+        world.applySectorBorder(borders.worldBorder)
         world.applySectorGameRules(config.sector.sectorRules)
 
         val packets = PacketTypes(SectorsProtocol.packetTypes)
@@ -184,6 +187,8 @@ class PaperSectorsPlugin : JavaPlugin() {
             ),
             logger = logger,
         )
+        val playerBorders = PlayerBorderListener(plugin = this, world = world, borders = borders)
+        server.pluginManager.registerEvents(playerBorders, this)
         server.pluginManager.registerEvents(
             PlayerMoveListener(
                 world = world,
@@ -193,6 +198,7 @@ class PaperSectorsPlugin : JavaPlugin() {
                 transfers = transfers,
                 transferringPlayers = transferringPlayers,
                 borderWarnings = borderWarnings,
+                playerBorders = playerBorders,
             ),
             this,
         )
@@ -307,12 +313,9 @@ class PaperSectorsPlugin : JavaPlugin() {
     }
 }
 
-// A world border is always square, so a rectangular sector gets one sized to its longer side.
-private fun World.applySectorBorder(sector: SectorSettings): Unit {
-    val width = sector.maxX + 1 - sector.minX
-    val depth = sector.maxZ + 1 - sector.minZ
-    worldBorder.setCenter((sector.minX + sector.maxX + 1) / 2.0, (sector.minZ + sector.maxZ + 1) / 2.0)
-    worldBorder.size = maxOf(width, depth).toDouble()
+private fun World.applySectorBorder(border: BorderSquare): Unit {
+    worldBorder.setCenter(border.centerX, border.centerZ)
+    worldBorder.size = border.size
 }
 
 private fun World.applySectorGameRules(rules: Map<SectorRule, Boolean>): Unit {

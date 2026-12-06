@@ -38,6 +38,7 @@ class PlayerMoveListener(
     private val transfers: TransferStarter,
     private val transferringPlayers: TransferringPlayers,
     private val borderWarnings: BorderWarningListener?,
+    private val playerBorders: PlayerBorderListener,
 ) : Listener {
 
     // HIGH, so the MONITOR handlers never see the move. Where a sector lies beyond, the trigger band transfers the player before the edge.
@@ -85,6 +86,7 @@ class PlayerMoveListener(
     private fun onPlayerMove(player: Player, from: Location, to: Location): Unit {
         if (to.world !== world) return
         borderWarnings?.onMove(player = player, from = from, to = to)
+        playerBorders.onMove(player = player, from = from, to = to)
         var stepX = borderTriggerZone.stepX(from = from.x, to = to.x)
         var stepZ = borderTriggerZone.stepZ(from = from.z, to = to.z)
         if (stepX == 0 && stepZ == 0) return
