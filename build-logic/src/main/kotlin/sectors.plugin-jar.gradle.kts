@@ -26,3 +26,13 @@ tasks.shadowJar {
 tasks.assemble {
     dependsOn(tasks.shadowJar)
 }
+
+val projectVersion = project.version.toString()
+
+tasks.processResources {
+    // Without this input, a version change would leave the expanded descriptors up to date.
+    inputs.property("version", projectVersion)
+    filesMatching(listOf("plugin.yml", "velocity-plugin.json")) {
+        expand("version" to projectVersion)
+    }
+}
