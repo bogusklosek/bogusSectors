@@ -13,11 +13,14 @@ import dev.klosek.sectors.common.connection.BackendClient
 import dev.klosek.sectors.common.connection.PacketHandlers
 import dev.klosek.sectors.common.protocol.PacketTypes
 import dev.klosek.sectors.common.registration.ProxyRegisterRequest
+import dev.klosek.sectors.common.sector.PlayerFindByIdRequest
+import dev.klosek.sectors.common.sector.PlayerFindByNameRequest
 import dev.klosek.sectors.common.transfer.ProxyMovePlayerRequest
 import dev.klosek.sectors.velocity.infra.config.ProxyConfig
 import dev.klosek.sectors.velocity.infra.config.toBackendClientSettings
 import dev.klosek.sectors.velocity.infra.config.toComponent
 import dev.klosek.sectors.velocity.infra.velocity.adapter.ProxyMovePlayerHandler
+import dev.klosek.sectors.velocity.infra.velocity.adapter.toFindResponse
 import dev.klosek.sectors.velocity.infra.velocity.listener.InitialServerListener
 import dev.klosek.sectors.velocity.infra.velocity.listener.SectorKickListener
 import org.slf4j.Logger
@@ -41,6 +44,12 @@ class VelocitySectorsPlugin @Inject constructor(
             packets = packets,
             handlers = PacketHandlers.Builder(packets)
                 .onRequest(ProxyMovePlayerRequest::class, ProxyMovePlayerHandler(proxy))
+                .onRequest(PlayerFindByIdRequest::class) { request, _ ->
+                    CompletableFuture.completedFuture(proxy.getPlayer(request.uuid).toFindResponse())
+                }
+                .onRequest(PlayerFindByNameRequest::class) { request, _ ->
+                    CompletableFuture.completedFuture(proxy.getPlayer(request.name).toFindResponse())
+                }
                 .build(),
             registration = ProxyRegisterRequest,
         )

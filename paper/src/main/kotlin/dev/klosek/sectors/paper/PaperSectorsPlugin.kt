@@ -262,6 +262,7 @@ class PaperSectorsPlugin : JavaPlugin() {
                 arrivals = arrivals,
                 channelReceivers = channelReceivers,
                 client = backendClient,
+                serverThread = server.scheduler.getMainThreadExecutor(this),
             ),
             this,
             ServicePriority.Normal,

@@ -1,6 +1,7 @@
 package dev.klosek.sectors.backend.infra.api.controller
 
 import dev.klosek.sectors.backend.application.players.result.PlayerJoin
+import dev.klosek.sectors.backend.application.players.usecase.FindPlayerUseCase
 import dev.klosek.sectors.backend.application.players.usecase.JoinPlayerUseCase
 import dev.klosek.sectors.backend.application.players.usecase.RoutePlayerUseCase
 import dev.klosek.sectors.backend.application.players.usecase.SavePlayerStateUseCase
@@ -9,6 +10,9 @@ import dev.klosek.sectors.backend.infra.api.packet.ConnectionGateway
 import dev.klosek.sectors.backend.infra.api.packet.PacketController
 import dev.klosek.sectors.backend.infra.api.packet.PacketHandler
 import dev.klosek.sectors.common.connection.Connection
+import dev.klosek.sectors.common.sector.PlayerFindByIdRequest
+import dev.klosek.sectors.common.sector.PlayerFindByNameRequest
+import dev.klosek.sectors.common.sector.PlayerFindResponse
 import dev.klosek.sectors.common.sector.PlayerJoinRequest
 import dev.klosek.sectors.common.sector.PlayerJoinResponse
 import dev.klosek.sectors.common.sector.PlayerRouteRequest
@@ -21,13 +25,14 @@ import dev.klosek.sectors.common.transfer.TransferEntities
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.Executor
 
-// The use cases block on MongoDB, so they run on persistenceExecutor instead of the 4 packet handler threads.
+// Route, join, save and transfer block on MongoDB, so they run on persistenceExecutor instead of the 4 packet handler threads.
 @PacketController
 class PlayerController(
     private val routePlayer: RoutePlayerUseCase,
     private val joinPlayer: JoinPlayerUseCase,
     private val savePlayerState: SavePlayerStateUseCase,
     private val transferPlayer: TransferPlayerUseCase,
+    private val findPlayer: FindPlayerUseCase,
     private val persistenceExecutor: Executor,
 ) {
     @PacketHandler
@@ -75,4 +80,10 @@ class PlayerController(
         }, persistenceExecutor)
             .thenCompose { pending -> pending }
             .thenApply { result -> PlayerTransferResponse(result = result) }
+
+    @PacketHandler
+    fun findById(request: PlayerFindByIdRequest): CompletableFuture<PlayerFindResponse> = findPlayer(request)
+
+    @PacketHandler
+    fun findByName(request: PlayerFindByNameRequest): CompletableFuture<PlayerFindResponse> = findPlayer(request)
 }

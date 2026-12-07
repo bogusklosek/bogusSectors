@@ -3,6 +3,7 @@ package dev.klosek.sectors.backend;
 import dev.klosek.sectors.backend.application.chat.usecase.RelayChatMessageUseCase
 import dev.klosek.sectors.backend.application.players.service.PlayerLocks
 import dev.klosek.sectors.backend.application.players.service.TransferCooldowns
+import dev.klosek.sectors.backend.application.players.usecase.FindPlayerUseCase
 import dev.klosek.sectors.backend.application.players.usecase.JoinPlayerUseCase
 import dev.klosek.sectors.backend.application.players.usecase.RemoveExpiredTransfersUseCase
 import dev.klosek.sectors.backend.application.players.usecase.RoutePlayerUseCase
@@ -75,6 +76,9 @@ class BackendApplication {
     @Bean
     fun unregisterClientUseCase(sectors: SectorRepository, proxies: ProxyRepository): UnregisterClientUseCase =
         UnregisterClientUseCase(sectors = sectors, proxies = proxies)
+
+    @Bean
+    fun findPlayerUseCase(proxies: ProxyRepository): FindPlayerUseCase = FindPlayerUseCase(proxies)
 
     @Bean
     fun playerLocks(): PlayerLocks = PlayerLocks()

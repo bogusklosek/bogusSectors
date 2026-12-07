@@ -2,6 +2,7 @@ package dev.klosek.sectors.paper.infra.paper.api
 
 import dev.klosek.sectors.api.ArrivalAction
 import dev.klosek.sectors.api.DataCodec
+import dev.klosek.sectors.api.NetworkPlayer
 import dev.klosek.sectors.api.PlayerDataKey
 import dev.klosek.sectors.api.Sector
 import dev.klosek.sectors.api.SectorBounds
@@ -14,8 +15,13 @@ import dev.klosek.sectors.api.TeleportResult
 import dev.klosek.sectors.api.TransferCause
 import dev.klosek.sectors.api.WorldType
 import dev.klosek.sectors.common.connection.BackendClient
+import dev.klosek.sectors.common.protocol.Request
 import dev.klosek.sectors.common.registration.SectorRegisterRequest
 import dev.klosek.sectors.common.sector.ChannelMessageSend
+import dev.klosek.sectors.common.sector.OnlinePlayer
+import dev.klosek.sectors.common.sector.PlayerFindByIdRequest
+import dev.klosek.sectors.common.sector.PlayerFindByNameRequest
+import dev.klosek.sectors.common.sector.PlayerFindResponse
 import dev.klosek.sectors.common.sector.SectorInfo
 import dev.klosek.sectors.common.sector.SpawnPoint
 import dev.klosek.sectors.common.transfer.SectorLocation
@@ -31,9 +37,11 @@ import org.bukkit.Location
 import org.bukkit.Server
 import org.bukkit.World
 import org.bukkit.entity.Player
+import java.util.UUID
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.CompletionException
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.Executor
 import java.util.function.BiConsumer
 import kotlin.math.floor
 import dev.klosek.sectors.common.sector.SectorBounds as NetworkSectorBounds
@@ -54,6 +62,7 @@ class PaperSectorsApi(
     private val arrivals: PaperArrivals,
     private val channelReceivers: ChannelReceivers,
     private val client: BackendClient,
+    private val serverThread: Executor,
 ) : Sectors {
     private val registeredKeys = ConcurrentHashMap.newKeySet<SectorsKey>()
 
@@ -82,6 +91,10 @@ class PaperSectorsApi(
         return transferringPlayers.isTransferring(player.uniqueId)
     }
 
+    override fun findPlayer(id: UUID): CompletableFuture<NetworkPlayer?> = find(PlayerFindByIdRequest(id))
+
+    override fun findPlayer(name: String): CompletableFuture<NetworkPlayer?> = find(PlayerFindByNameRequest(name))
+
     override fun teleport(player: Player, position: SectorPosition): CompletableFuture<TeleportResult> =
         moveTo(player = player, position = position, arrivalAction = null)
 
@@ -105,6 +118,13 @@ class PaperSectorsApi(
         channelReceivers.listen(key = key, codec = codec, handler = handler)
         return PaperSectorChannel(key = key, codec = codec, client = client)
     }
+
+    // handleAsync, unlike thenApplyAsync, moves a failure to the server thread too.
+    private fun find(request: Request<PlayerFindResponse>): CompletableFuture<NetworkPlayer?> =
+        client.request(request).handleAsync({ response, failure ->
+            if (failure != null) throw CompletionException(failure)
+            response.player?.toApi()
+        }, serverThread)
 
     private fun moveTo(player: Player, position: SectorPosition, arrivalAction: NetworkArrivalAction?): CompletableFuture<TeleportResult> {
         check(server.isPrimaryThread) { "teleport must be called on the server thread" }
@@ -207,6 +227,8 @@ private fun SectorInfo.toApi(): Sector =
 
 private fun SpawnPoint.toApi(world: NetworkWorldType): SectorPosition =
     SectorPosition(world.toApi(), x.toDouble(), y.toDouble(), z.toDouble(), yaw.toFloat(), pitch.toFloat())
+
+private fun OnlinePlayer.toApi(): NetworkPlayer = NetworkPlayer(uuid, name, sector)
 
 private fun NetworkSectorBounds.toApi(): SectorBounds = SectorBounds(minX, minZ, maxX, maxZ)
 

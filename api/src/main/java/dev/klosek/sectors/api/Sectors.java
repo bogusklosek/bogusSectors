@@ -1,6 +1,7 @@
 package dev.klosek.sectors.api;
 
 import java.util.List;
+import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.BiConsumer;
 import org.bukkit.Bukkit;
@@ -41,6 +42,17 @@ public interface Sectors {
      * @throws IllegalStateException when called off the server thread
      */
     boolean isTransferring(Player player);
+
+    /**
+     * The player {@code id} on whichever sector they are, or null when they are on none. The proxy answers it, so call it
+     * from any thread and expect a round trip; the future completes on the server thread.
+     *
+     * <p>The future fails when the backend or the proxy cannot be reached.
+     */
+    CompletableFuture<@Nullable NetworkPlayer> findPlayer(UUID id);
+
+    /** {@link #findPlayer(UUID)} by name, ignoring case. */
+    CompletableFuture<@Nullable NetworkPlayer> findPlayer(String name);
 
     /**
      * Moves {@code player} to {@code position}: a plain teleport when it lies in this sector, a transfer to the sector

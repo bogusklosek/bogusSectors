@@ -12,6 +12,10 @@ import dev.klosek.sectors.common.registration.SectorRegisterResponse
 import dev.klosek.sectors.common.sector.ChannelMessageDelivery
 import dev.klosek.sectors.common.sector.ChannelMessageSend
 import dev.klosek.sectors.common.sector.ChatMessage
+import dev.klosek.sectors.common.sector.OnlinePlayer
+import dev.klosek.sectors.common.sector.PlayerFindByIdRequest
+import dev.klosek.sectors.common.sector.PlayerFindByNameRequest
+import dev.klosek.sectors.common.sector.PlayerFindResponse
 import dev.klosek.sectors.common.sector.PlayerJoinRequest
 import dev.klosek.sectors.common.sector.PlayerJoinResponse
 import dev.klosek.sectors.common.sector.PlayerRouteRequest
@@ -219,6 +223,20 @@ class SectorsProtocolTest {
     @Test
     fun chatMessageRoundTrips() {
         assertRoundTrip(catalogMessage<ChatMessage>().serializer, ChatMessage(component = """{"text":"hi"}"""))
+    }
+
+    @Test
+    fun playerFindRequestsAndResponseRoundTrip() {
+        val byId = catalogRequest<PlayerFindByIdRequest, PlayerFindResponse>()
+        val byName = catalogRequest<PlayerFindByNameRequest, PlayerFindResponse>()
+
+        assertRoundTrip(byId.requestSerializer, PlayerFindByIdRequest(uuid = UUID(0L, 1L)))
+        assertRoundTrip(byName.requestSerializer, PlayerFindByNameRequest(name = "Notch"))
+        assertRoundTrip(
+            byId.responseSerializer,
+            PlayerFindResponse(player = OnlinePlayer(uuid = UUID(0L, 1L), name = "Notch", sector = "world")),
+        )
+        assertRoundTrip(byName.responseSerializer, PlayerFindResponse())
     }
 
     @Test
