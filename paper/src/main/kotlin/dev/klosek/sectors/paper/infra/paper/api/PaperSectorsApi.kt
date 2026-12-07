@@ -177,8 +177,9 @@ private fun TransferResult.toTeleportResult(): TeleportResult =
         TransferResult.Cancelled -> TeleportResult.CANCELLED
         is TransferResult.Refused -> when (reason) {
             TransferRefusedReason.FULL -> TeleportResult.TARGET_FULL
-            TransferRefusedReason.SECTOR_OFFLINE -> TeleportResult.TARGET_OFFLINE
-            TransferRefusedReason.UNKNOWN_SECTOR -> TeleportResult.NO_SECTOR
+            TransferRefusedReason.UNKNOWN_SECTOR,
+            TransferRefusedReason.SECTOR_OFFLINE,
+            -> TeleportResult.NO_SECTOR
             TransferRefusedReason.TRANSFER_COOLDOWN -> TeleportResult.ON_COOLDOWN
             TransferRefusedReason.ALREADY_TRANSFERRING -> TeleportResult.ALREADY_TRANSFERRING
             TransferRefusedReason.ALREADY_IN_SECTOR,

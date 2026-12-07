@@ -8,10 +8,9 @@ public enum TeleportResult {
     TRANSFERRED,
     /** A plugin cancelled the teleport. */
     CANCELLED,
-    /** No active sector holds the position. */
+    /** No active sector holds the position, or the one holding it went down. */
     NO_SECTOR,
     TARGET_FULL,
-    TARGET_OFFLINE,
     /** The player crossed into this sector moments ago. */
     ON_COOLDOWN,
     /** The player is being moved already, or their last save has not reached the backend yet. */
