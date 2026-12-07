@@ -20,7 +20,7 @@
 
 ## How it works
 
-Every Paper server runs one **sector**: a rectangle of one world. Players cross between sectors by walking over the border, and their inventory, health, effects, advancements and statistics go with them.
+Every Paper server runs one **sector**: a rectangle of one world. Players cross between sectors by walking over the border, and their inventory, health, effects, advancements and statistics go with them. Chat reaches every sector.
 
 ```mermaid
 

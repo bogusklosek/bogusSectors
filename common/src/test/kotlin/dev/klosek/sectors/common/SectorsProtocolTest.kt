@@ -11,6 +11,7 @@ import dev.klosek.sectors.common.registration.SectorRegisterRequest
 import dev.klosek.sectors.common.registration.SectorRegisterResponse
 import dev.klosek.sectors.common.sector.ChannelMessageDelivery
 import dev.klosek.sectors.common.sector.ChannelMessageSend
+import dev.klosek.sectors.common.sector.ChatMessage
 import dev.klosek.sectors.common.sector.PlayerJoinRequest
 import dev.klosek.sectors.common.sector.PlayerJoinResponse
 import dev.klosek.sectors.common.sector.PlayerRouteRequest
@@ -213,6 +214,11 @@ class SectorsProtocolTest {
             catalogMessage<ChannelMessageDelivery>().serializer,
             ChannelMessageDelivery(channel = "shop:prices", payload = payload, source = "world-a"),
         )
+    }
+
+    @Test
+    fun chatMessageRoundTrips() {
+        assertRoundTrip(catalogMessage<ChatMessage>().serializer, ChatMessage(component = """{"text":"hi"}"""))
     }
 
     @Test

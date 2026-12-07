@@ -4,6 +4,7 @@ import dev.klosek.paperink.core.config.ConfigManager
 import dev.klosek.sectors.api.Sectors
 import dev.klosek.sectors.common.SectorsProtocol
 import dev.klosek.sectors.common.sector.ChannelMessageDelivery
+import dev.klosek.sectors.common.sector.ChatMessage
 import dev.klosek.sectors.common.connection.BackendClient
 import dev.klosek.sectors.common.connection.PacketHandlers
 import dev.klosek.sectors.common.protocol.PacketTypes
@@ -20,6 +21,7 @@ import dev.klosek.sectors.paper.domain.model.BorderTriggerZone
 import dev.klosek.sectors.paper.domain.model.SectorBorders
 import dev.klosek.sectors.paper.domain.model.SectorRule
 import dev.klosek.sectors.paper.domain.repository.SectorDirectoryGateway
+import dev.klosek.sectors.paper.infra.backend.adapter.BackendChatAdapter
 import dev.klosek.sectors.paper.infra.backend.adapter.BackendPlayerStateAdapter
 import dev.klosek.sectors.paper.infra.backend.adapter.BackendSectorDirectoryAdapter
 import dev.klosek.sectors.paper.infra.backend.adapter.BackendTransferAdapter
@@ -46,6 +48,7 @@ import dev.klosek.sectors.paper.infra.paper.command.SectorStatsCommand
 import dev.klosek.sectors.paper.infra.paper.gui.SectorStatsGui
 import dev.klosek.sectors.paper.infra.paper.listener.AdvancementAnnouncementListener
 import dev.klosek.sectors.paper.infra.paper.listener.BorderWarningListener
+import dev.klosek.sectors.paper.infra.paper.listener.ChatSyncListener
 import dev.klosek.sectors.paper.infra.paper.listener.PlayerBorderListener
 import dev.klosek.sectors.paper.infra.paper.listener.PlayerMoveListener
 import dev.klosek.sectors.paper.infra.paper.listener.PlayerRespawnListener
@@ -58,6 +61,7 @@ import dev.klosek.sectors.paper.infra.paper.listener.TransferStarter
 import dev.klosek.sectors.paper.infra.paper.scheduler.PlayerAutosaveTask
 import dev.klosek.sectors.paper.infra.paper.scheduler.SectorAlertTask
 import dev.klosek.sectors.paper.infra.paper.scheduler.SectorHeartbeatTask
+import net.kyori.adventure.text.serializer.gson.GsonComponentSerializer
 import org.bukkit.GameRule
 import org.bukkit.GameRules
 import org.bukkit.Location
@@ -104,6 +108,10 @@ class PaperSectorsPlugin : JavaPlugin() {
             packets = packets,
             handlers = PacketHandlers.Builder(packets)
                 .onMessage(ChannelMessageDelivery::class) { message, _ -> channelReceivers.deliver(message) }
+                .onMessage(ChatMessage::class) { message, _ ->
+                    val component = GsonComponentSerializer.gson().deserialize(message.component)
+                    server.scheduler.getMainThreadExecutor(this).execute { server.sendMessage(component) }
+                }
                 .build(),
             registration = registration,
         )
@@ -224,6 +232,7 @@ class PaperSectorsPlugin : JavaPlugin() {
             this,
         )
         server.pluginManager.registerEvents(TransferLockListener(transferringPlayers), this)
+        server.pluginManager.registerEvents(ChatSyncListener(chat = BackendChatAdapter(backendClient), console = server.consoleSender), this)
         server.pluginManager.registerEvents(SectorRulesListener(config.sector.sectorRules.filterValues { it }.keys), this)
 
         server.scheduler.runTaskTimer(

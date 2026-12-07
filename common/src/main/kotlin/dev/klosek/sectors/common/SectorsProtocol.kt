@@ -9,6 +9,7 @@ import dev.klosek.sectors.common.registration.SectorRegisterRequest
 import dev.klosek.sectors.common.registration.SectorRegisterResponse
 import dev.klosek.sectors.common.sector.ChannelMessageDelivery
 import dev.klosek.sectors.common.sector.ChannelMessageSend
+import dev.klosek.sectors.common.sector.ChatMessage
 import dev.klosek.sectors.common.sector.PlayerJoinRequest
 import dev.klosek.sectors.common.sector.PlayerJoinResponse
 import dev.klosek.sectors.common.sector.PlayerRouteRequest
@@ -37,5 +38,6 @@ object SectorsProtocol {
             RequestType.of<ProxyMovePlayerRequest, ProxyMovePlayerResponse>(),
             MessageType.of<ChannelMessageSend>(),
             MessageType.of<ChannelMessageDelivery>(),
+            MessageType.of<ChatMessage>(),
         )
 }

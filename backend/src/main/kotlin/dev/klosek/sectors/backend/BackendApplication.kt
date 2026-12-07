@@ -1,5 +1,6 @@
 package dev.klosek.sectors.backend;
 
+import dev.klosek.sectors.backend.application.chat.usecase.RelayChatMessageUseCase
 import dev.klosek.sectors.backend.application.players.service.PlayerLocks
 import dev.klosek.sectors.backend.application.players.service.TransferCooldowns
 import dev.klosek.sectors.backend.application.players.usecase.JoinPlayerUseCase
@@ -55,6 +56,9 @@ class BackendApplication {
 
     @Bean
     fun relayChannelMessageUseCase(sectors: SectorRepository): RelayChannelMessageUseCase = RelayChannelMessageUseCase(sectors)
+
+    @Bean
+    fun relayChatMessageUseCase(sectors: SectorRepository): RelayChatMessageUseCase = RelayChatMessageUseCase(sectors)
 
     @Bean
     fun listActiveSectorsUseCase(sectors: SectorRepository): ListActiveSectorsUseCase = ListActiveSectorsUseCase(sectors)
