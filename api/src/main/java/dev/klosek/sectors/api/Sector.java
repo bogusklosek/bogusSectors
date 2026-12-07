@@ -12,8 +12,12 @@ public record Sector(
         WorldType world,
         SectorBounds bounds,
         SectorPosition spawn,
-        SectorStatus status,
         int onlinePlayers,
         int maxPlayers,
         double mspt) {
+
+    /** Every slot is taken: the sector refuses players until one leaves. */
+    public boolean full() {
+        return onlinePlayers >= maxPlayers;
+    }
 }

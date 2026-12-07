@@ -7,7 +7,6 @@ import dev.klosek.sectors.api.Sector
 import dev.klosek.sectors.api.SectorBounds
 import dev.klosek.sectors.api.SectorChannel
 import dev.klosek.sectors.api.SectorPosition
-import dev.klosek.sectors.api.SectorStatus
 import dev.klosek.sectors.api.SectorType
 import dev.klosek.sectors.api.Sectors
 import dev.klosek.sectors.api.SectorsKey
@@ -18,6 +17,7 @@ import dev.klosek.sectors.common.connection.BackendClient
 import dev.klosek.sectors.common.registration.SectorRegisterRequest
 import dev.klosek.sectors.common.sector.ChannelMessageSend
 import dev.klosek.sectors.common.sector.SectorInfo
+import dev.klosek.sectors.common.sector.SpawnPoint
 import dev.klosek.sectors.common.transfer.SectorLocation
 import dev.klosek.sectors.common.transfer.TransferRefusedReason
 import dev.klosek.sectors.common.transfer.TransferResult
@@ -37,7 +37,6 @@ import java.util.concurrent.ConcurrentHashMap
 import java.util.function.BiConsumer
 import kotlin.math.floor
 import dev.klosek.sectors.common.sector.SectorBounds as NetworkSectorBounds
-import dev.klosek.sectors.common.sector.SectorStatus as NetworkSectorStatus
 import dev.klosek.sectors.common.sector.SectorType as NetworkSectorType
 import dev.klosek.sectors.common.sector.WorldType as NetworkWorldType
 import dev.klosek.sectors.common.transfer.ArrivalAction as NetworkArrivalAction
@@ -58,21 +57,18 @@ class PaperSectorsApi(
 ) : Sectors {
     private val registeredKeys = ConcurrentHashMap.newKeySet<SectorsKey>()
 
-    override fun currentSector(): Sector {
-        val onlinePlayers = server.onlinePlayers.size
-        return SectorInfo(
-            id = registration.id,
-            name = registration.name,
-            type = registration.type,
-            world = registration.world,
-            bounds = registration.bounds,
-            spawnPoint = registration.spawnPoint,
-            status = if (onlinePlayers >= registration.maxPlayers) NetworkSectorStatus.FULL else NetworkSectorStatus.ONLINE,
-            onlinePlayers = onlinePlayers,
-            maxPlayers = registration.maxPlayers,
-            mspt = server.averageTickTime,
-        ).toApi()
-    }
+    override fun currentSector(): Sector =
+        Sector(
+            registration.id,
+            registration.name,
+            registration.type.toApi(),
+            registration.world.toApi(),
+            registration.bounds.toApi(),
+            registration.spawnPoint.toApi(registration.world),
+            server.onlinePlayers.size,
+            registration.maxPlayers,
+            server.averageTickTime,
+        )
 
     override fun sectors(): List<Sector> = activeSectors.all().map { it.toApi() }
 
@@ -194,7 +190,7 @@ private fun TransferResult.toTeleportResult(): TeleportResult =
         }
     }
 
-// Java records take no named arguments, so the order follows Sector's components.
+// Java records take no named arguments, so the order follows the components, here and in currentSector().
 private fun SectorInfo.toApi(): Sector =
     Sector(
         id,
@@ -202,12 +198,14 @@ private fun SectorInfo.toApi(): Sector =
         type.toApi(),
         world.toApi(),
         bounds.toApi(),
-        SectorPosition(world.toApi(), spawnPoint.x.toDouble(), spawnPoint.y.toDouble(), spawnPoint.z.toDouble(), spawnPoint.yaw.toFloat(), spawnPoint.pitch.toFloat()),
-        status.toApi(),
+        spawnPoint.toApi(world),
         onlinePlayers,
         maxPlayers,
         mspt,
     )
+
+private fun SpawnPoint.toApi(world: NetworkWorldType): SectorPosition =
+    SectorPosition(world.toApi(), x.toDouble(), y.toDouble(), z.toDouble(), yaw.toFloat(), pitch.toFloat())
 
 private fun NetworkSectorBounds.toApi(): SectorBounds = SectorBounds(minX, minZ, maxX, maxZ)
 
@@ -215,12 +213,6 @@ private fun NetworkSectorType.toApi(): SectorType =
     when (this) {
         NetworkSectorType.SPAWN -> SectorType.SPAWN
         NetworkSectorType.WORLD -> SectorType.WORLD
-    }
-
-private fun NetworkSectorStatus.toApi(): SectorStatus =
-    when (this) {
-        NetworkSectorStatus.ONLINE -> SectorStatus.ONLINE
-        NetworkSectorStatus.FULL -> SectorStatus.FULL
     }
 
 private fun NetworkWorldType.toApi(): WorldType =
